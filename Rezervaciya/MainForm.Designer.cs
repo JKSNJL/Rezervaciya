@@ -30,13 +30,16 @@
         {
             eraseAuthDataBtn = new Button();
             dateTimePicker1 = new DateTimePicker();
+            nameLabel = new Label();
+            panel1 = new Panel();
+            panel1.SuspendLayout();
             SuspendLayout();
             // 
             // eraseAuthDataBtn
             // 
-            eraseAuthDataBtn.Location = new Point(713, 12);
+            eraseAuthDataBtn.Location = new Point(667, 13);
             eraseAuthDataBtn.Name = "eraseAuthDataBtn";
-            eraseAuthDataBtn.Size = new Size(75, 47);
+            eraseAuthDataBtn.Size = new Size(121, 22);
             eraseAuthDataBtn.TabIndex = 0;
             eraseAuthDataBtn.Text = "Выйти из аккаунта";
             eraseAuthDataBtn.UseVisualStyleBackColor = true;
@@ -44,21 +47,45 @@
             // 
             // dateTimePicker1
             // 
-            dateTimePicker1.Location = new Point(12, 12);
+            dateTimePicker1.Location = new Point(461, 13);
             dateTimePicker1.Name = "dateTimePicker1";
             dateTimePicker1.Size = new Size(200, 23);
             dateTimePicker1.TabIndex = 1;
+            // 
+            // nameLabel
+            // 
+            nameLabel.AutoSize = true;
+            nameLabel.Font = new Font("Segoe UI", 14.25F, FontStyle.Bold, GraphicsUnit.Point, 204);
+            nameLabel.ForeColor = Color.White;
+            nameLabel.Location = new Point(12, 9);
+            nameLabel.Name = "nameLabel";
+            nameLabel.Size = new Size(226, 25);
+            nameLabel.TabIndex = 2;
+            nameLabel.Text = "Привет, пользователь!";
+            // 
+            // panel1
+            // 
+            panel1.BackColor = Color.DodgerBlue;
+            panel1.Controls.Add(nameLabel);
+            panel1.Controls.Add(dateTimePicker1);
+            panel1.Controls.Add(eraseAuthDataBtn);
+            panel1.Dock = DockStyle.Top;
+            panel1.Location = new Point(0, 0);
+            panel1.Name = "panel1";
+            panel1.Size = new Size(800, 46);
+            panel1.TabIndex = 3;
             // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
-            Controls.Add(dateTimePicker1);
-            Controls.Add(eraseAuthDataBtn);
+            Controls.Add(panel1);
             Name = "MainForm";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "MainForm";
+            Text = "Резервация СибГУ";
+            panel1.ResumeLayout(false);
+            panel1.PerformLayout();
             ResumeLayout(false);
         }
 
@@ -66,5 +93,7 @@
 
         private Button eraseAuthDataBtn;
         private DateTimePicker dateTimePicker1;
+        private Label nameLabel;
+        private Panel panel1;
     }
 }

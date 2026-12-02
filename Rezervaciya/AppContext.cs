@@ -1,15 +1,12 @@
-﻿using System;
-using System.Windows.Forms;
-
-namespace Rezervaciya
+﻿namespace Rezervaciya
 {
     public class AppContext : ApplicationContext
     {
         private readonly WebConnect _webConnect;
+
         public AppContext()
         {
             _webConnect = new WebConnect();
-
             Application.Idle += OnIdle;
         }
 
@@ -17,42 +14,34 @@ namespace Rezervaciya
         {
             Application.Idle -= OnIdle;
 
-            if (await _webConnect.tryAutoLoginAsync())
-                ShowMainForm();
+            if (await _webConnect.TryAutoLoginAsync())
+                ShowForm(new MainForm(_webConnect));
             else
-                ShowLoginForm();
+                ShowForm(new LoginForm(_webConnect));
         }
 
-        private void ShowLoginForm()
+        private void ShowForm(Form form)
         {
-            var loginForm = new LoginForm(_webConnect);
-
-            loginForm.FormClosed += (sender, e) =>
+            form.FormClosed += (sender, e) =>
             {
-                if (loginForm.DialogResult == DialogResult.OK)
-                    ShowMainForm();
-                else
-                    ExitThread();   
+                switch (form.DialogResult)
+                {
+                    case DialogResult.OK:
+                        ShowForm(new MainForm(_webConnect));
+                        break;
+
+                    case DialogResult.Retry:
+                        ShowForm(new LoginForm(_webConnect));
+                        break;
+
+                    default:
+                        ExitThread();
+                        break;
+                }
             };
 
-            this.MainForm = loginForm;
-            loginForm.Show();
-        }
-
-        private void ShowMainForm()
-        {
-            var mainForm = new MainForm(_webConnect);
-
-            mainForm.FormClosed += (sender, e) =>
-            {
-                if (mainForm.DialogResult == DialogResult.Retry)
-                    ShowLoginForm(); 
-                else
-                    ExitThread();   
-            };
-
-            this.MainForm = mainForm;
-            mainForm.Show();
+            this.MainForm = form;
+            form.Show();
         }
     }
 }

@@ -1,6 +1,3 @@
-using System;
-using System.Windows.Forms;
-
 namespace Rezervaciya
 {
     public partial class LoginForm : Form
@@ -10,31 +7,23 @@ namespace Rezervaciya
         public LoginForm(WebConnect webConnect)
         {
             InitializeComponent();
-            passwordField.PasswordChar = '*';
             _webConnect = webConnect;
-        }
-
-        private void loadMainForm()
-        {
-            this.DialogResult = DialogResult.OK;
-            this.Close();
         }
 
         private async void loginBtn_Click(object sender, EventArgs e)
         {
             try
             {
-                bool isSuccess = await _webConnect.checkLoginAndPasswordAsync(
-                    loginField.Text.Trim(),
-                    passwordField.Text
-                );
+                bool isSuccess = await _webConnect.CheckLoginAndPasswordAsync(
+                    loginField.Text.Trim(), passwordField.Text);
 
                 if (isSuccess)
                 {
                     if (!checkBox1.Checked)
-                        _webConnect.clearSavedCredentials();
+                        _webConnect.ClearDiskSession();
 
-                    loadMainForm();
+                    this.DialogResult = DialogResult.OK;
+                    this.Close();
                 }
             }
             catch (Exception ex)

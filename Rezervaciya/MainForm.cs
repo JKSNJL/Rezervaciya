@@ -1,7 +1,4 @@
-﻿using System;
-using System.Windows.Forms;
-
-namespace Rezervaciya
+﻿namespace Rezervaciya
 {
     public partial class MainForm : Form
     {
@@ -11,12 +8,29 @@ namespace Rezervaciya
         {
             InitializeComponent();
             _webConnect = webConnect;
+            this.Load += MainForm_Load;
+
+        }
+
+        private async void MainForm_Load(object sender, EventArgs e)
+        {
+            try
+            {
+                var profile = await _webConnect.GetUserProfileAsync();
+
+                nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
+                    ? $"Привет, {profile.Email}!"
+                    : "Привет, пользователь!";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка загрузки профиля: " + ex.Message);
+            }
         }
 
         private void eraseAuthDataBtn_Click(object sender, EventArgs e)
         {
-            _webConnect.clearSavedCredentials();
-
+            _webConnect.Logout();
             this.DialogResult = DialogResult.Retry;
             this.Close();
         }

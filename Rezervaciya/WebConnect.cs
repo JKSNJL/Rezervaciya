@@ -1,87 +1,87 @@
 ﻿using Firebase.Auth;
 using Firebase.Auth.Providers;
-using Firebase.Database;
 using Firebase.Auth.Repository;
+using Firebase.Database;
+using Firebase.Database.Query;
+using System;
+using System.Threading.Tasks;
 
 namespace Rezervaciya
-{ 
+{
     public class WebConnect
     {
         private readonly FirebaseAuthClient _authClient;
         private readonly string _databaseUrl;
         private FirebaseClient _dbClient;
 
+        public class UserProfile
+        {
+            public string Email { get; set; }
+        }
+
         public WebConnect()
         {
             string apiKey = "AIzaSyDvsNIARZE1rUQaes1tjuREjBsW7G1Q90c";
-            string authDomain = "rezervaciya.firebaseapp.com"; 
+            string authDomain = "rezervaciya.firebaseapp.com";
             _databaseUrl = "https://rezervaciya-default-rtdb.firebaseio.com/";
 
             var config = new FirebaseAuthConfig
             {
                 ApiKey = apiKey,
                 AuthDomain = authDomain,
-                Providers = new FirebaseAuthProvider[]
-                {
-                    new EmailProvider()
-                },
-
+                Providers = new FirebaseAuthProvider[] { new EmailProvider() },
                 UserRepository = new FileUserRepository("RezervaciyaApp")
             };
 
             _authClient = new FirebaseAuthClient(config);
         }
 
-        public void clearSavedCredentials()
+        public string CurrentUserEmail => _authClient.User?.Info?.Email;
+
+        public string UserUid => _authClient.User?.Uid;
+
+        private void InitDbClient(string idToken)
+        {
+            _dbClient = new FirebaseClient(_databaseUrl, new FirebaseOptions
+            {
+                AuthTokenAsyncFactory = () => Task.FromResult(idToken)
+            });
+        }
+
+        public void ClearDiskSession()
+        {
+            try { new FileUserRepository("RezervaciyaApp").DeleteUser(); }
+            catch { }
+        }
+
+        public void Logout()
         {
             _authClient.SignOut();
             _dbClient = null;
         }
 
-        public async Task<bool> tryAutoLoginAsync()
+        public async Task<bool> TryAutoLoginAsync()
         {
-            if (_authClient.User != null)
+            if (_authClient.User == null) return false;
+
+            try
             {
-                try
-                {
-                    var idToken = await _authClient.User.GetIdTokenAsync(true);
-
-                    _dbClient = new FirebaseClient(
-                        _databaseUrl,
-                        new FirebaseOptions
-                        {
-                            AuthTokenAsyncFactory = () => Task.FromResult(idToken)
-                        });
-
-                    return true;
-                }
-                catch
-                {
-                    return false;
-                }
+                var idToken = await _authClient.User.GetIdTokenAsync(true);
+                InitDbClient(idToken);
+                return true;
             }
-            return false;
+            catch { return false; }
         }
 
-        public async Task<bool> checkLoginAndPasswordAsync(string login, string password)
+        public async Task<bool> CheckLoginAndPasswordAsync(string login, string password)
         {
             try
             {
                 string virtualEmail = $"{login}@rezervaciya.local";
-
                 var userCredential = await _authClient.SignInWithEmailAndPasswordAsync(virtualEmail, password);
-
-                // Получаем токен для доступа к базе данных
-                // В 4.x токен достается через userCredential.User.GetIdTokenAsync()
                 string idToken = await userCredential.User.GetIdTokenAsync();
 
-                _dbClient = new FirebaseClient(
-                    _databaseUrl,
-                    new FirebaseOptions
-                    {
-                        AuthTokenAsyncFactory = () => Task.FromResult(idToken)
-                    });
-
+                InitDbClient(idToken);
                 return true;
             }
             catch (FirebaseAuthException ex)
@@ -90,10 +90,27 @@ namespace Rezervaciya
             }
         }
 
-        public async Task registerAsync(string login, string password)
+        public async Task<UserProfile> GetUserProfileAsync()
         {
-            string virtualEmail = $"{login}@rezervaciya.local";
-            await _authClient.CreateUserWithEmailAndPasswordAsync(virtualEmail, password, login);
+            if (_dbClient == null || string.IsNullOrEmpty(UserUid))
+                return null;
+
+            try
+            {
+                var profile = await _dbClient.Child("Users").Child(UserUid).OnceSingleAsync<UserProfile>();
+
+                if (profile == null || string.IsNullOrEmpty(profile.Email))
+                {
+                    profile = new UserProfile { Email = CurrentUserEmail };
+                    await _dbClient.Child("Users").Child(UserUid).PutAsync(profile);
+                }
+
+                return profile;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }

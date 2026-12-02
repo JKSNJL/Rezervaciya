@@ -58,6 +58,7 @@
             // 
             passwordField.Location = new Point(110, 103);
             passwordField.Name = "passwordField";
+            passwordField.PasswordChar = '*';
             passwordField.Size = new Size(166, 23);
             passwordField.TabIndex = 2;
             // 
