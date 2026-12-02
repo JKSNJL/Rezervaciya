@@ -21,7 +21,7 @@ namespace Rezervaciya
 
         public WebConnect()
         {
-            string apiKey = "AIzaSyDvsNIARZE1rUQaes1tjuREjBsW7G1Q90c";
+            string apiKey = "";
             string authDomain = "rezervaciya.firebaseapp.com";
             _databaseUrl = "https://rezervaciya-default-rtdb.firebaseio.com/";
 
