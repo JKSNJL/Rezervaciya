@@ -19,7 +19,7 @@
                 var profile = await _webConnect.GetUserProfileAsync();
 
                 nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
-                    ? $"Привет, {profile.Email}!"
+                    ? $"Привет, {profile.Email.Split('@')[0]}!"
                     : "Привет, пользователь!";
             }
             catch (Exception ex)

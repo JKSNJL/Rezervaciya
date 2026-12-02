@@ -1,5 +1,6 @@
 ﻿namespace Rezervaciya
 {
+    //нужен для управления стартом приложения и сменой форм (ВАЖНО входная точка)
     public class AppContext : ApplicationContext
     {
         private readonly WebConnect _webConnect;
@@ -10,6 +11,7 @@
             Application.Idle += OnIdle;
         }
 
+        //метод чекает автовход
         private async void OnIdle(object sender, EventArgs e)
         {
             Application.Idle -= OnIdle;

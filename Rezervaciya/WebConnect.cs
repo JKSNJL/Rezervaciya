@@ -40,6 +40,7 @@ namespace Rezervaciya
 
         public string UserUid => _authClient.User?.Uid;
 
+        //инит бдшки
         private void InitDbClient(string idToken)
         {
             _dbClient = new FirebaseClient(_databaseUrl, new FirebaseOptions
@@ -48,6 +49,7 @@ namespace Rezervaciya
             });
         }
 
+        //стирает файл для автовхода
         public void ClearDiskSession()
         {
             try { new FileUserRepository("RezervaciyaApp").DeleteUser(); }
@@ -60,13 +62,15 @@ namespace Rezervaciya
             _dbClient = null;
         }
 
+        #region async Task
+
         public async Task<bool> TryAutoLoginAsync()
         {
             if (_authClient.User == null) return false;
 
             try
             {
-                var idToken = await _authClient.User.GetIdTokenAsync(true);
+                string idToken = await _authClient.User.GetIdTokenAsync(true);
                 InitDbClient(idToken);
                 return true;
             }
@@ -77,8 +81,9 @@ namespace Rezervaciya
         {
             try
             {
+                //этот костыль здесь из-за того что в стоке firebase только почты принемает
                 string virtualEmail = $"{login}@rezervaciya.local";
-                var userCredential = await _authClient.SignInWithEmailAndPasswordAsync(virtualEmail, password);
+                UserCredential userCredential = await _authClient.SignInWithEmailAndPasswordAsync(virtualEmail, password);
                 string idToken = await userCredential.User.GetIdTokenAsync();
 
                 InitDbClient(idToken);
@@ -97,7 +102,7 @@ namespace Rezervaciya
 
             try
             {
-                var profile = await _dbClient.Child("Users").Child(UserUid).OnceSingleAsync<UserProfile>();
+                UserProfile profile = await _dbClient.Child("Users").Child(UserUid).OnceSingleAsync<UserProfile>();
 
                 if (profile == null || string.IsNullOrEmpty(profile.Email))
                 {
@@ -112,5 +117,7 @@ namespace Rezervaciya
                 return null;
             }
         }
+        
+        #endregion
     }
 }
