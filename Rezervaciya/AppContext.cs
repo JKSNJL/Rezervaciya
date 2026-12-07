@@ -10,6 +10,7 @@ namespace Rezervaciya
         //конструктор с конфигом
         public AppContext()
         {
+            //>>>
             var builder = new ConfigurationBuilder()
                 .SetBasePath(Directory.GetCurrentDirectory())
                 .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
@@ -17,12 +18,13 @@ namespace Rezervaciya
             IConfiguration config = builder.Build();
 
             var settings = config.GetSection("Firebase").Get<FirebaseSettings>();
+            //<<<
 
             _webConnect = new WebConnect(settings);
             Application.Idle += OnIdle;
         }
 
-        //метод чекает автовход
+        //автовход
         private async void OnIdle(object sender, EventArgs e)
         {
             Application.Idle -= OnIdle;

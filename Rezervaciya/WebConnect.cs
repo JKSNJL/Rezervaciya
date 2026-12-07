@@ -3,6 +3,8 @@ using Firebase.Auth.Providers;
 using Firebase.Auth.Repository;
 using Firebase.Database;
 using Firebase.Database.Query;
+using System.Linq;
+using static Rezervaciya.TemplateDB;
 
 namespace Rezervaciya
 {
@@ -14,16 +16,16 @@ namespace Rezervaciya
         public string DatabaseUrl { get; set; }
     }
 
+    public class UserProfile
+        {
+            public string Email { get; set; }
+        }
+
     public class WebConnect
     {
         private readonly FirebaseAuthClient _authClient;
         private readonly string _databaseUrl;
         private FirebaseClient _dbClient;
-
-        public class UserProfile
-        {
-            public string Email { get; set; }
-        }
 
         public WebConnect(FirebaseSettings settings)
         {
@@ -121,7 +123,31 @@ namespace Rezervaciya
                 return null;
             }
         }
-        
+
+        public async Task<List<TimeSlot>> GetTimeSlotsAsync()
+        {
+            if (_dbClient == null) return new List<TimeSlot>();
+
+            try
+            {
+                var items = await _dbClient.Child("TimeSlots").OnceAsync<TimeSlot>();
+
+                var list = new List<TimeSlot>();
+                foreach (var item in items)
+                {
+                    var slot = item.Object;
+                    slot.Id = item.Key;
+                    list.Add(slot);
+                }
+
+                return list.OrderBy(s => s.Order).ToList();
+            }
+            catch
+            {
+                return new List<TimeSlot>();
+            }
+        }
+
         #endregion
     }
 }

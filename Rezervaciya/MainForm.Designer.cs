@@ -32,7 +32,9 @@
             dateTimePicker1 = new DateTimePicker();
             nameLabel = new Label();
             panel1 = new Panel();
+            dataGridView1 = new DataGridView();
             panel1.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             SuspendLayout();
             // 
             // eraseAuthDataBtn
@@ -75,17 +77,28 @@
             panel1.Size = new Size(800, 46);
             panel1.TabIndex = 3;
             // 
+            // dataGridView1
+            // 
+            dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dataGridView1.Dock = DockStyle.Fill;
+            dataGridView1.Location = new Point(0, 46);
+            dataGridView1.Name = "dataGridView1";
+            dataGridView1.Size = new Size(800, 404);
+            dataGridView1.TabIndex = 4;
+            // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(dataGridView1);
             Controls.Add(panel1);
             Name = "MainForm";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Резервация СибГУ";
             panel1.ResumeLayout(false);
             panel1.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();
             ResumeLayout(false);
         }
 
@@ -95,5 +108,6 @@
         private DateTimePicker dateTimePicker1;
         private Label nameLabel;
         private Panel panel1;
+        private DataGridView dataGridView1;
     }
 }
