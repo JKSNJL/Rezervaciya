@@ -31,10 +31,8 @@
             {
                 var timeSlots = await _webConnect.GetTimeSlotsAsync();
 
-                // Привязываем данные к DataGridView
                 dataGridView1.DataSource = timeSlots;
 
-                // Настройка внешнего вида таблицы (чтобы выглядело аккуратно)
                 SetupGrid();
             }
             catch (Exception ex)
@@ -52,7 +50,6 @@
 
         private void SetupGrid()
         {
-            // Скрываем технические колонки, которые не нужны пользователю
             if (dataGridView1.Columns["Id"] != null)
                 dataGridView1.Columns["Id"].Visible = false;
 
@@ -60,9 +57,8 @@
                 dataGridView1.Columns["Order"].Visible = false;
 
             if (dataGridView1.Columns["TimeRange"] != null)
-                dataGridView1.Columns["TimeRange"].Visible = false; // Скрываем сырой текст
+                dataGridView1.Columns["TimeRange"].Visible = false;
 
-            // Настраиваем заголовок для красивой колонки
             if (dataGridView1.Columns["DisplayTime"] != null)
             {
                 dataGridView1.Columns["DisplayTime"].HeaderText = "Время";
