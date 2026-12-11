@@ -115,7 +115,32 @@ namespace Rezervaciya
 
         #region Data Methods
 
-        // загружает заявки текущего пользователя и сразу склеивает их с названиями
+        // 👇 ВОТ ЭТОТ МЕТОД БЫЛ ПОТЕРЯН
+        public async Task<List<TimeSlot>> GetTimeSlotsAsync()
+        {
+            if (_dbClient == null) return new List<TimeSlot>();
+
+            try
+            {
+                var items = await _dbClient.Child("TimeSlots").OnceAsync<TimeSlot>();
+
+                var list = new List<TimeSlot>();
+                foreach (var item in items)
+                {
+                    var slot = item.Object;
+                    slot.Id = item.Key;
+                    list.Add(slot);
+                }
+
+                return list.OrderBy(s => s.Order).ToList();
+            }
+            catch
+            {
+                return new List<TimeSlot>();
+            }
+        }
+
+        // Загружает заявки текущего пользователя и склеивает их
         public async Task<List<RecordDisplay>> GetUserRecordsDisplayAsync()
         {
             if (_dbClient == null || string.IsNullOrEmpty(UserUid))
@@ -161,6 +186,76 @@ namespace Rezervaciya
                 System.Diagnostics.Debug.WriteLine("Ошибка: " + ex.Message);
                 return new List<RecordDisplay>();
             }
+        }
+
+        // Получает все корпуса
+        public async Task<List<Building>> GetBuildingsAsync()
+        {
+            if (_dbClient == null) return new List<Building>();
+
+            try
+            {
+                var items = await _dbClient.Child("Buildings").OnceAsync<Building>();
+                return items.Select(x => { x.Object.Id = x.Key; return x.Object; }).ToList();
+            }
+            catch { return new List<Building>(); }
+        }
+
+        // Получает аудитории для конкретного корпуса
+        public async Task<List<Auditorium>> GetAuditoriumsByBuildingAsync(string buildingId)
+        {
+            if (_dbClient == null) return new List<Auditorium>();
+
+            try
+            {
+                var building = await _dbClient.Child("Buildings").Child(buildingId).OnceSingleAsync<Building>();
+                if (building?.AuditoriumsIds == null) return new List<Auditorium>();
+
+                var auds = new List<Auditorium>();
+                foreach (var id in building.AuditoriumsIds.Keys)
+                {
+                    var aud = await _dbClient.Child("Auditoriums").Child(id).OnceSingleAsync<Auditorium>();
+                    if (aud != null)
+                    {
+                        aud.Id = id;
+                        auds.Add(aud);
+                    }
+                }
+                return auds;
+            }
+            catch { return new List<Auditorium>(); }
+        }
+
+        // Получает все заявки на конкретную дату и корпус
+        public async Task<List<Record>> GetRecordsForDateAsync(string date, string buildingId)
+        {
+            if (_dbClient == null) return new List<Record>();
+
+            try
+            {
+                var allRecords = await _dbClient.Child("Records").OnceAsync<Record>();
+
+                return allRecords
+                    .Select(x => { x.Object.Id = x.Key; return x.Object; })
+                    .Where(r => r.Date == date && r.BuildingId == buildingId && r.Status == "Active")
+                    .ToList();
+            }
+            catch { return new List<Record>(); }
+        }
+
+        // Создание новой заявки
+        public async Task<bool> CreateRecordAsync(Record record)
+        {
+            if (_dbClient == null) return false;
+
+            try
+            {
+                record.UserId = UserUid;
+                record.Status = "Active";
+                await _dbClient.Child("Records").PostAsync(record);
+                return true;
+            }
+            catch { return false; }
         }
 
         #endregion

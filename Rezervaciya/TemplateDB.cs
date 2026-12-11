@@ -77,5 +77,29 @@ namespace Rezervaciya
         }
     }
 
+    public class SlotDisplay
+    {
+        public string TimeSlotId { get; set; }
+        public string AuditoriumId { get; set; }
+        public string TimeText { get; set; }
+        public string AudText { get; set; }
+        public string StatusText { get; set; }
+        public bool IsFree { get; set; }
+        public Record OriginalRecord { get; set; }
+
+        public SlotDisplay() { }
+
+        public SlotDisplay(TimeSlot time, Auditorium aud, Record existing)
+        {
+            TimeSlotId = time.Id;
+            AuditoriumId = aud.Id;
+            TimeText = time.TimeRange;
+            AudText = aud.Name;
+            IsFree = existing == null;
+            StatusText = existing == null ? "Свободно" : $"Занято ({existing.UserId})";
+            OriginalRecord = existing;
+        }
+    }
+
     #endregion
 }

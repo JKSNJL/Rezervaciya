@@ -31,8 +31,8 @@
             eraseAuthDataBtn = new Button();
             nameLabel = new Label();
             panel1 = new Panel();
-            dataGridView1 = new DataGridView();
             addRecordBtn = new Button();
+            dataGridView1 = new DataGridView();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             SuspendLayout();
@@ -70,15 +70,6 @@
             panel1.Size = new Size(800, 46);
             panel1.TabIndex = 3;
             // 
-            // dataGridView1
-            // 
-            dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridView1.Dock = DockStyle.Fill;
-            dataGridView1.Location = new Point(0, 46);
-            dataGridView1.Name = "dataGridView1";
-            dataGridView1.Size = new Size(800, 404);
-            dataGridView1.TabIndex = 4;
-            // 
             // addRecordBtn
             // 
             addRecordBtn.Location = new Point(294, 13);
@@ -87,6 +78,16 @@
             addRecordBtn.TabIndex = 3;
             addRecordBtn.Text = "Забронировать аудиторию";
             addRecordBtn.UseVisualStyleBackColor = true;
+            addRecordBtn.Click += addRecordBtn_Click;
+            // 
+            // dataGridView1
+            // 
+            dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dataGridView1.Dock = DockStyle.Fill;
+            dataGridView1.Location = new Point(0, 46);
+            dataGridView1.Name = "dataGridView1";
+            dataGridView1.Size = new Size(800, 404);
+            dataGridView1.TabIndex = 4;
             // 
             // MainForm
             // 
