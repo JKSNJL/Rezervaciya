@@ -12,6 +12,7 @@ namespace Rezervaciya
         private List<Auditorium> _currentAuditoriums;
         private List<TimeSlot> _timeSlots;
         private List<Record> _existingRecords;
+        private List<Equipment> _equipments;
 
         public RecordForm(WebConnect webConnect)
         {
@@ -19,7 +20,8 @@ namespace Rezervaciya
             _webConnect = webConnect;
 
             this.Load += RecordForm_Load;
-            buildingsLB.SelectedIndexChanged += BuildingsLB_SelectedIndexChanged;
+            buildingsCB.SelectedIndexChanged += BuildingsCB_SelectedIndexChanged;
+            auditoriumsCB.SelectedIndexChanged += AuditoriumsCB_SelectedIndexChanged;
             dateTimePicker1.ValueChanged += DatePicker_ValueChanged;
             dataGridView1.CellDoubleClick += DataGridView1_CellDoubleClick;
         }
@@ -28,52 +30,51 @@ namespace Rezervaciya
         {
             _timeSlots = await _webConnect.GetTimeSlotsAsync();
             _buildings = await _webConnect.GetBuildingsAsync();
+            _equipments = await _webConnect.GetEquipmentAsync();
 
-            buildingsLB.DataSource = _buildings;
-            buildingsLB.DisplayMember = "Name";
-            buildingsLB.ValueMember = "Id";
+            buildingsCB.DataSource = _buildings;
+            buildingsCB.DisplayMember = "Name";
+            buildingsCB.ValueMember = "Id";
+
+            equipmentCB.DataSource = _equipments;
+            equipmentCB.DisplayMember = "Name";
+            equipmentCB.ValueMember = "Id";
         }
 
-        private async void BuildingsLB_SelectedIndexChanged(object sender, EventArgs e)
+        private async void BuildingsCB_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (buildingsLB.SelectedItem is Building selectedBuilding)
+            if (buildingsCB.SelectedItem is Building selectedBuilding)
             {
                 _currentAuditoriums = await _webConnect.GetAuditoriumsByBuildingAsync(selectedBuilding.Id);
-
-                AuditoriumsLB.DataSource = _currentAuditoriums;
-                AuditoriumsLB.DisplayMember = "Name";
-                AuditoriumsLB.ValueMember = "Id";
-
-                await RefreshGrid();
+                auditoriumsCB.DataSource = _currentAuditoriums;
+                auditoriumsCB.DisplayMember = "Name";
+                auditoriumsCB.ValueMember = "Id";
             }
         }
 
-        private async void DatePicker_ValueChanged(object sender, EventArgs e)
-        {
-            await RefreshGrid();
-        }
+        private async void AuditoriumsCB_SelectedIndexChanged(object sender, EventArgs e) => await RefreshGrid();
+        private async void DatePicker_ValueChanged(object sender, EventArgs e) => await RefreshGrid();
 
         private async System.Threading.Tasks.Task RefreshGrid()
         {
-            if (buildingsLB.SelectedItem == null || _currentAuditoriums == null) return;
+            if (buildingsCB.SelectedItem == null || auditoriumsCB.SelectedItem == null)
+            {
+                dataGridView1.DataSource = null;
+                return;
+            }
 
             string selectedDate = dateTimePicker1.Value.ToString("yyyy-MM-dd");
-            string buildingId = ((Building)buildingsLB.SelectedItem).Id;
+            string buildingId = ((Building)buildingsCB.SelectedItem).Id;
+            var selectedAud = (Auditorium)auditoriumsCB.SelectedItem;
 
             _existingRecords = await _webConnect.GetRecordsForDateAsync(selectedDate, buildingId);
 
             var displayList = new List<SlotDisplay>();
 
-            foreach (var aud in _currentAuditoriums)
+            foreach (var time in _timeSlots)
             {
-                foreach (var time in _timeSlots)
-                {
-                    var existing = _existingRecords.FirstOrDefault(r =>
-                        r.AuditoriumId == aud.Id && r.TimeSlotId == time.Id);
-
-                    // 👇 ИСПОЛЬЗУЕМ КОНСТРУКТОР ИЗ TEMPLATEDB
-                    displayList.Add(new SlotDisplay(time, aud, existing));
-                }
+                var existing = _existingRecords.FirstOrDefault(r => r.AuditoriumId == selectedAud.Id && r.TimeSlotId == time.Id);
+                displayList.Add(new SlotDisplay(time, selectedAud, existing));
             }
 
             dataGridView1.DataSource = displayList;
@@ -122,10 +123,10 @@ namespace Rezervaciya
                 var newRecord = new Record
                 {
                     Date = dateTimePicker1.Value.ToString("yyyy-MM-dd"),
-                    BuildingId = ((Building)buildingsLB.SelectedItem).Id,
+                    BuildingId = ((Building)buildingsCB.SelectedItem).Id,
                     AuditoriumId = slot.AuditoriumId,
                     TimeSlotId = slot.TimeSlotId,
-                    EquipmentId = ""
+                    EquipmentId = equipmentCB.SelectedValue?.ToString() ?? ""
                 };
 
                 bool success = await _webConnect.CreateRecordAsync(newRecord);
@@ -137,7 +138,7 @@ namespace Rezervaciya
                 }
                 else
                 {
-                    MessageBox.Show("Ошибка при создании заявки.");
+                    MessageBox.Show(_webConnect.LastErrorMessage);
                 }
             }
         }

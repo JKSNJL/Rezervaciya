@@ -23,6 +23,8 @@ namespace Rezervaciya
         private readonly string _databaseUrl;
         private FirebaseClient _dbClient;
 
+        public string LastErrorMessage { get; private set; } = "";
+
         public WebConnect(FirebaseSettings settings)
         {
             _databaseUrl = settings.DatabaseUrl;
@@ -108,22 +110,23 @@ namespace Rezervaciya
                 }
                 return profile;
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка загрузки профиля: " + ex.Message;
+                return null;
+            }
         }
 
         #endregion
 
         #region Data Methods
 
-        // 👇 ВОТ ЭТОТ МЕТОД БЫЛ ПОТЕРЯН
         public async Task<List<TimeSlot>> GetTimeSlotsAsync()
         {
             if (_dbClient == null) return new List<TimeSlot>();
-
             try
             {
                 var items = await _dbClient.Child("TimeSlots").OnceAsync<TimeSlot>();
-
                 var list = new List<TimeSlot>();
                 foreach (var item in items)
                 {
@@ -131,16 +134,30 @@ namespace Rezervaciya
                     slot.Id = item.Key;
                     list.Add(slot);
                 }
-
                 return list.OrderBy(s => s.Order).ToList();
             }
-            catch
+            catch (Exception ex)
             {
+                LastErrorMessage = "Ошибка загрузки времени: " + ex.Message;
                 return new List<TimeSlot>();
             }
         }
 
-        // Загружает заявки текущего пользователя и склеивает их
+        public async Task<List<Equipment>> GetEquipmentAsync()
+        {
+            if (_dbClient == null) return new List<Equipment>();
+            try
+            {
+                var items = await _dbClient.Child("Equipment").OnceAsync<Equipment>();
+                return items.Select(x => { x.Object.Id = x.Key; return x.Object; }).ToList();
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка загрузки оборудования: " + ex.Message;
+                return new List<Equipment>();
+            }
+        }
+
         public async Task<List<RecordDisplay>> GetUserRecordsDisplayAsync()
         {
             if (_dbClient == null || string.IsNullOrEmpty(UserUid))
@@ -160,52 +177,56 @@ namespace Rezervaciya
                 var timeTask = _dbClient.Child("TimeSlots").OnceAsync<TimeSlot>();
                 var buildTask = _dbClient.Child("Buildings").OnceAsync<Building>();
                 var audTask = _dbClient.Child("Auditoriums").OnceAsync<Auditorium>();
+                var eqTask = _dbClient.Child("Equipment").OnceAsync<Equipment>(); 
 
-                await Task.WhenAll(timeTask, buildTask, audTask);
+                await Task.WhenAll(timeTask, buildTask, audTask, eqTask);
 
                 var times = timeTask.Result.ToDictionary(x => x.Key, x => x.Object);
                 var builds = buildTask.Result.ToDictionary(x => x.Key, x => x.Object);
                 var auds = audTask.Result.ToDictionary(x => x.Key, x => x.Object);
+                var eqs = eqTask.Result.ToDictionary(x => x.Key, x => x.Object); 
 
                 var result = new List<RecordDisplay>();
                 foreach (var item in recordItems)
                 {
                     var rec = item.Object;
+                    rec.Id = item.Key; 
 
                     times.TryGetValue(rec.TimeSlotId ?? "", out var time);
                     builds.TryGetValue(rec.BuildingId ?? "", out var build);
                     auds.TryGetValue(rec.AuditoriumId ?? "", out var aud);
+                    eqs.TryGetValue(rec.EquipmentId ?? "", out var eq); 
 
-                    result.Add(new RecordDisplay(rec, time, build, aud));
+                    result.Add(new RecordDisplay(rec, time, build, aud, eq));
                 }
 
-                return result.OrderByDescending(r => r.Date).ToList();
+                return result.Where(r => r.Status == "Active").OrderByDescending(r => r.Date).ToList();
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine("Ошибка: " + ex.Message);
+                LastErrorMessage = "Ошибка загрузки заявок: " + ex.Message;
                 return new List<RecordDisplay>();
             }
         }
 
-        // Получает все корпуса
         public async Task<List<Building>> GetBuildingsAsync()
         {
             if (_dbClient == null) return new List<Building>();
-
             try
             {
                 var items = await _dbClient.Child("Buildings").OnceAsync<Building>();
                 return items.Select(x => { x.Object.Id = x.Key; return x.Object; }).ToList();
             }
-            catch { return new List<Building>(); }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка загрузки корпусов: " + ex.Message;
+                return new List<Building>();
+            }
         }
 
-        // Получает аудитории для конкретного корпуса
         public async Task<List<Auditorium>> GetAuditoriumsByBuildingAsync(string buildingId)
         {
             if (_dbClient == null) return new List<Auditorium>();
-
             try
             {
                 var building = await _dbClient.Child("Buildings").Child(buildingId).OnceSingleAsync<Building>();
@@ -223,31 +244,34 @@ namespace Rezervaciya
                 }
                 return auds;
             }
-            catch { return new List<Auditorium>(); }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка загрузки аудиторий: " + ex.Message;
+                return new List<Auditorium>();
+            }
         }
 
-        // Получает все заявки на конкретную дату и корпус
         public async Task<List<Record>> GetRecordsForDateAsync(string date, string buildingId)
         {
             if (_dbClient == null) return new List<Record>();
-
             try
             {
                 var allRecords = await _dbClient.Child("Records").OnceAsync<Record>();
-
                 return allRecords
                     .Select(x => { x.Object.Id = x.Key; return x.Object; })
                     .Where(r => r.Date == date && r.BuildingId == buildingId && r.Status == "Active")
                     .ToList();
             }
-            catch { return new List<Record>(); }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка загрузки записей: " + ex.Message;
+                return new List<Record>();
+            }
         }
 
-        // Создание новой заявки
         public async Task<bool> CreateRecordAsync(Record record)
         {
             if (_dbClient == null) return false;
-
             try
             {
                 record.UserId = UserUid;
@@ -255,7 +279,26 @@ namespace Rezervaciya
                 await _dbClient.Child("Records").PostAsync(record);
                 return true;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка создания заявки: " + ex.Message;
+                return false;
+            }
+        }
+
+        public async Task<bool> CancelRecordAsync(string recordId)
+        {
+            if (_dbClient == null) return false;
+            try
+            {
+                await _dbClient.Child("Records").Child(recordId).Child("Status").PutAsync("Cancelled");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка отмены заявки: " + ex.Message;
+                return false;
+            }
         }
 
         #endregion

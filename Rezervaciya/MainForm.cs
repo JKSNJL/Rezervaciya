@@ -20,7 +20,6 @@ namespace Rezervaciya
             await LoadRecordsGrid();
         }
 
-        // 👇 1. Загрузка профиля (приветствие)
         private async System.Threading.Tasks.Task LoadProfile()
         {
             try
@@ -36,7 +35,6 @@ namespace Rezervaciya
             }
         }
 
-        // 👇 2. Загрузка таблицы заявок
         private async System.Threading.Tasks.Task LoadRecordsGrid()
         {
             try
@@ -51,16 +49,11 @@ namespace Rezervaciya
             }
         }
 
-        // 👇 3. Открытие RecordForm и обновление таблицы после её закрытия
         private async void addRecordBtn_Click(object sender, EventArgs e)
         {
-            // Открываем форму модально
             using (var recordForm = new RecordForm(_webConnect))
-            {
                 recordForm.ShowDialog(this);
-            } // Ждем, пока форма закроется
 
-            // Как только форма закрылась, обновляем таблицу
             await LoadRecordsGrid();
         }
 

@@ -4,13 +4,11 @@ namespace Rezervaciya
 {
     #region Models for Firebase Database
 
-    // Модель пользователя
     public class UserProfile
     {
         public string Email { get; set; }
     }
 
-    // Модель времени
     public class TimeSlot
     {
         public string Id { get; set; }
@@ -18,7 +16,6 @@ namespace Rezervaciya
         public string TimeRange { get; set; }
     }
 
-    // Модель аудитории
     public class Auditorium
     {
         public string Id { get; set; }
@@ -27,7 +24,6 @@ namespace Rezervaciya
         public string Equipment { get; set; }
     }
 
-    // Модель корпуса
     public class Building
     {
         public string Id { get; set; }
@@ -35,7 +31,12 @@ namespace Rezervaciya
         public Dictionary<string, bool> AuditoriumsIds { get; set; }
     }
 
-    // Модель самой заявки (как она хранится в БД)
+    public class Equipment
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+    }
+
     public class Record
     {
         public string Id { get; set; }
@@ -50,11 +51,11 @@ namespace Rezervaciya
 
     #endregion
 
-    #region Display Model (Для отображения в DataGridView)
+    #region Display Model
 
-    // Этот класс содержит уже "склеенные" данные (текст вместо ID)
     public class RecordDisplay
     {
+        public string Id { get; set; } // нужно для отмены брони
         public string Date { get; set; }
         public string Time { get; set; }
         public string Building { get; set; }
@@ -62,17 +63,16 @@ namespace Rezervaciya
         public string Equipment { get; set; }
         public string Status { get; set; }
 
-        // Пустой конструктор для DataGridView
         public RecordDisplay() { }
 
-        // Конструктор для удобной склейки данных в WebConnect
-        public RecordDisplay(Record rec, TimeSlot time, Building build, Auditorium aud)
+        public RecordDisplay(Record rec, TimeSlot time, Building build, Auditorium aud, Equipment eq)
         {
+            Id = rec.Id;
             Date = rec.Date;
             Time = time?.TimeRange ?? rec.TimeSlotId;
             Building = build?.Name ?? rec.BuildingId;
             Auditorium = aud?.Name ?? rec.AuditoriumId;
-            Equipment = string.IsNullOrEmpty(rec.EquipmentId) ? "Нет" : rec.EquipmentId;
+            Equipment = eq?.Name ?? (string.IsNullOrEmpty(rec.EquipmentId) ? "Нет" : rec.EquipmentId);
             Status = rec.Status;
         }
     }
