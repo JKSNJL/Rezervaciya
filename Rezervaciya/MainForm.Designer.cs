@@ -29,10 +29,10 @@
         private void InitializeComponent()
         {
             eraseAuthDataBtn = new Button();
-            dateTimePicker1 = new DateTimePicker();
             nameLabel = new Label();
             panel1 = new Panel();
             dataGridView1 = new DataGridView();
+            addRecordBtn = new Button();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             SuspendLayout();
@@ -46,13 +46,6 @@
             eraseAuthDataBtn.Text = "Выйти из аккаунта";
             eraseAuthDataBtn.UseVisualStyleBackColor = true;
             eraseAuthDataBtn.Click += EraseAuthDataBtn_Click;
-            // 
-            // dateTimePicker1
-            // 
-            dateTimePicker1.Location = new Point(461, 13);
-            dateTimePicker1.Name = "dateTimePicker1";
-            dateTimePicker1.Size = new Size(200, 23);
-            dateTimePicker1.TabIndex = 1;
             // 
             // nameLabel
             // 
@@ -68,8 +61,8 @@
             // panel1
             // 
             panel1.BackColor = Color.DodgerBlue;
+            panel1.Controls.Add(addRecordBtn);
             panel1.Controls.Add(nameLabel);
-            panel1.Controls.Add(dateTimePicker1);
             panel1.Controls.Add(eraseAuthDataBtn);
             panel1.Dock = DockStyle.Top;
             panel1.Location = new Point(0, 0);
@@ -85,6 +78,15 @@
             dataGridView1.Name = "dataGridView1";
             dataGridView1.Size = new Size(800, 404);
             dataGridView1.TabIndex = 4;
+            // 
+            // addRecordBtn
+            // 
+            addRecordBtn.Location = new Point(294, 13);
+            addRecordBtn.Name = "addRecordBtn";
+            addRecordBtn.Size = new Size(183, 23);
+            addRecordBtn.TabIndex = 3;
+            addRecordBtn.Text = "Забронировать аудиторию";
+            addRecordBtn.UseVisualStyleBackColor = true;
             // 
             // MainForm
             // 
@@ -105,9 +107,9 @@
         #endregion
 
         private Button eraseAuthDataBtn;
-        private DateTimePicker dateTimePicker1;
         private Label nameLabel;
         private Panel panel1;
         private DataGridView dataGridView1;
+        private Button addRecordBtn;
     }
 }

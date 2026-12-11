@@ -1,4 +1,7 @@
-﻿namespace Rezervaciya
+﻿using System;
+using System.Windows.Forms;
+
+namespace Rezervaciya
 {
     public partial class MainForm : Form
     {
@@ -9,36 +12,45 @@
             InitializeComponent();
             _webConnect = webConnect;
             this.Load += MainForm_Load;
-
         }
 
         private async void MainForm_Load(object sender, EventArgs e)
         {
             try
             {
+                // Загрузка профиля
                 var profile = await _webConnect.GetUserProfileAsync();
-
                 nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
                     ? $"Привет, {profile.Email.Split('@')[0]}!"
                     : "Привет, пользователь!";
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Ошибка загрузки профиля: " + ex.Message);
-            }
 
-            try
-            {
-                var timeSlots = await _webConnect.GetTimeSlotsAsync();
-
-                dataGridView1.DataSource = timeSlots;
+                // Загрузка таблицы заявок (уже склеенной)
+                var records = await _webConnect.GetUserRecordsDisplayAsync();
+                dataGridView1.DataSource = records;
 
                 SetupGrid();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Ошибка загрузки времени: " + ex.Message);
+                MessageBox.Show("Ошибка загрузки данных: " + ex.Message);
             }
+        }
+
+        private void SetupGrid()
+        {
+            // Скрываем ненужные колонки (если есть)
+            if (dataGridView1.Columns["Id"] != null) dataGridView1.Columns["Id"].Visible = false;
+
+            // Настраиваем заголовки
+            if (dataGridView1.Columns["Date"] != null) dataGridView1.Columns["Date"].HeaderText = "Дата";
+            if (dataGridView1.Columns["Time"] != null) dataGridView1.Columns["Time"].HeaderText = "Время";
+            if (dataGridView1.Columns["Building"] != null) dataGridView1.Columns["Building"].HeaderText = "Корпус";
+            if (dataGridView1.Columns["Auditorium"] != null) dataGridView1.Columns["Auditorium"].HeaderText = "Аудитория";
+            if (dataGridView1.Columns["Equipment"] != null) dataGridView1.Columns["Equipment"].HeaderText = "Оборудование";
+            if (dataGridView1.Columns["Status"] != null) dataGridView1.Columns["Status"].HeaderText = "Статус";
+
+            // Красивое растягивание
+            dataGridView1.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         }
 
         private void EraseAuthDataBtn_Click(object sender, EventArgs e)
@@ -46,24 +58,6 @@
             _webConnect.Logout();
             this.DialogResult = DialogResult.Retry;
             this.Close();
-        }
-
-        private void SetupGrid()
-        {
-            if (dataGridView1.Columns["Id"] != null)
-                dataGridView1.Columns["Id"].Visible = false;
-
-            if (dataGridView1.Columns["Order"] != null)
-                dataGridView1.Columns["Order"].Visible = false;
-
-            if (dataGridView1.Columns["TimeRange"] != null)
-                dataGridView1.Columns["TimeRange"].Visible = false;
-
-            if (dataGridView1.Columns["DisplayTime"] != null)
-            {
-                dataGridView1.Columns["DisplayTime"].HeaderText = "Время";
-                dataGridView1.Columns["DisplayTime"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            }
         }
     }
 }

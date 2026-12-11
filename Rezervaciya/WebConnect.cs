@@ -3,23 +3,19 @@ using Firebase.Auth.Providers;
 using Firebase.Auth.Repository;
 using Firebase.Database;
 using Firebase.Database.Query;
+using System;
+using System.Collections.Generic;
 using System.Linq;
-using static Rezervaciya.TemplateDB;
+using System.Threading.Tasks;
 
 namespace Rezervaciya
 {
-    //добавил конфиг
     public class FirebaseSettings
     {
         public string ApiKey { get; set; }
         public string AuthDomain { get; set; }
         public string DatabaseUrl { get; set; }
     }
-
-    public class UserProfile
-        {
-            public string Email { get; set; }
-        }
 
     public class WebConnect
     {
@@ -43,10 +39,8 @@ namespace Rezervaciya
         }
 
         public string CurrentUserEmail => _authClient.User?.Info?.Email;
-
         public string UserUid => _authClient.User?.Uid;
 
-        //инит бдшки
         private void InitDbClient(string idToken)
         {
             _dbClient = new FirebaseClient(_databaseUrl, new FirebaseOptions
@@ -55,7 +49,6 @@ namespace Rezervaciya
             });
         }
 
-        //стирает файл для автовхода
         public void ClearDiskSession()
         {
             try { new FileUserRepository("RezervaciyaApp").DeleteUser(); }
@@ -68,7 +61,7 @@ namespace Rezervaciya
             _dbClient = null;
         }
 
-        #region async Task
+        #region Auth Methods
 
         public async Task<bool> TryAutoLoginAsync()
         {
@@ -87,7 +80,6 @@ namespace Rezervaciya
         {
             try
             {
-                //этот костыль здесь из-за того что в стоке firebase только почты принемает
                 string virtualEmail = $"{login}@rezervaciya.local";
                 UserCredential userCredential = await _authClient.SignInWithEmailAndPasswordAsync(virtualEmail, password);
                 string idToken = await userCredential.User.GetIdTokenAsync();
@@ -103,8 +95,7 @@ namespace Rezervaciya
 
         public async Task<UserProfile> GetUserProfileAsync()
         {
-            if (_dbClient == null || string.IsNullOrEmpty(UserUid))
-                return null;
+            if (_dbClient == null || string.IsNullOrEmpty(UserUid)) return null;
 
             try
             {
@@ -115,36 +106,60 @@ namespace Rezervaciya
                     profile = new UserProfile { Email = CurrentUserEmail };
                     await _dbClient.Child("Users").Child(UserUid).PutAsync(profile);
                 }
-
                 return profile;
             }
-            catch
-            {
-                return null;
-            }
+            catch { return null; }
         }
 
-        public async Task<List<TimeSlot>> GetTimeSlotsAsync()
+        #endregion
+
+        #region Data Methods
+
+        // загружает заявки текущего пользователя и сразу склеивает их с названиями
+        public async Task<List<RecordDisplay>> GetUserRecordsDisplayAsync()
         {
-            if (_dbClient == null) return new List<TimeSlot>();
+            if (_dbClient == null || string.IsNullOrEmpty(UserUid))
+                return new List<RecordDisplay>();
 
             try
             {
-                var items = await _dbClient.Child("TimeSlots").OnceAsync<TimeSlot>();
+                var recordItems = await _dbClient
+                    .Child("Records")
+                    .OrderBy("UserId")
+                    .EqualTo(UserUid)
+                    .OnceAsync<Record>();
 
-                var list = new List<TimeSlot>();
-                foreach (var item in items)
+                if (recordItems.Count == 0)
+                    return new List<RecordDisplay>();
+
+                var timeTask = _dbClient.Child("TimeSlots").OnceAsync<TimeSlot>();
+                var buildTask = _dbClient.Child("Buildings").OnceAsync<Building>();
+                var audTask = _dbClient.Child("Auditoriums").OnceAsync<Auditorium>();
+
+                await Task.WhenAll(timeTask, buildTask, audTask);
+
+                var times = timeTask.Result.ToDictionary(x => x.Key, x => x.Object);
+                var builds = buildTask.Result.ToDictionary(x => x.Key, x => x.Object);
+                var auds = audTask.Result.ToDictionary(x => x.Key, x => x.Object);
+
+                var result = new List<RecordDisplay>();
+                foreach (var item in recordItems)
                 {
-                    var slot = item.Object;
-                    slot.Id = item.Key;
-                    list.Add(slot);
+                    var rec = item.Object;
+
+                    times.TryGetValue(rec.TimeSlotId ?? "", out var time);
+                    builds.TryGetValue(rec.BuildingId ?? "", out var build);
+                    auds.TryGetValue(rec.AuditoriumId ?? "", out var aud);
+
+                    result.Add(new RecordDisplay(rec, time, build, aud));
                 }
 
-                return list.OrderBy(s => s.Order).ToList();
+                return result.OrderByDescending(r => r.Date).ToList();
             }
-            catch
+            catch (Exception ex)
             {
-                return new List<TimeSlot>();
+                System.Diagnostics.Debug.WriteLine("Ошибка: " + ex.Message);
+                return new List<RecordDisplay>();
             }
         }
 
