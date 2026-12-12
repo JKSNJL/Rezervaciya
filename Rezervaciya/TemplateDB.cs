@@ -55,13 +55,14 @@ namespace Rezervaciya
 
     public class RecordDisplay
     {
-        public string Id { get; set; } // нужно для отмены брони
+        public string Id { get; set; } 
         public string Date { get; set; }
         public string Time { get; set; }
         public string Building { get; set; }
         public string Auditorium { get; set; }
         public string Equipment { get; set; }
         public string Status { get; set; }
+        public string ActionText => "Отменить"; 
 
         public RecordDisplay() { }
 
@@ -86,6 +87,7 @@ namespace Rezervaciya
         public string StatusText { get; set; }
         public bool IsFree { get; set; }
         public Record OriginalRecord { get; set; }
+        public string ButtonText => IsFree ? "Забронировать" : "Отменить";
 
         public SlotDisplay() { }
 

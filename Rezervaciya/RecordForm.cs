@@ -23,7 +23,9 @@ namespace Rezervaciya
             buildingsCB.SelectedIndexChanged += BuildingsCB_SelectedIndexChanged;
             auditoriumsCB.SelectedIndexChanged += AuditoriumsCB_SelectedIndexChanged;
             dateTimePicker1.ValueChanged += DatePicker_ValueChanged;
-            dataGridView1.CellDoubleClick += DataGridView1_CellDoubleClick;
+
+            dataGridView1.CellFormatting += DataGridView1_CellFormatting;
+            dataGridView1.CellContentClick += DataGridView1_CellContentClick;
         }
 
         private async void RecordForm_Load(object sender, EventArgs e)
@@ -39,6 +41,44 @@ namespace Rezervaciya
             equipmentCB.DataSource = _equipments;
             equipmentCB.DisplayMember = "Name";
             equipmentCB.ValueMember = "Id";
+
+            SetupGridColumns();
+        }
+
+        private void SetupGridColumns()
+        {
+            dataGridView1.AutoGenerateColumns = false;
+            dataGridView1.AllowUserToAddRows = false; 
+            dataGridView1.Columns.Clear();
+
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                DataPropertyName = "TimeText",
+                HeaderText = "Время",
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+            });
+
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                DataPropertyName = "AudText",
+                HeaderText = "Аудитория",
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+            });
+
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                DataPropertyName = "StatusText",
+                HeaderText = "Статус",
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+            });
+
+            dataGridView1.Columns.Add(new DataGridViewButtonColumn
+            {
+                Name = "ActionButton",
+                HeaderText = "Действие",
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FlatStyle = FlatStyle.Flat
+            });
         }
 
         private async void BuildingsCB_SelectedIndexChanged(object sender, EventArgs e)
@@ -53,15 +93,12 @@ namespace Rezervaciya
         }
 
         private async void AuditoriumsCB_SelectedIndexChanged(object sender, EventArgs e) => await RefreshGrid();
+
         private async void DatePicker_ValueChanged(object sender, EventArgs e) => await RefreshGrid();
 
         private async System.Threading.Tasks.Task RefreshGrid()
         {
-            if (buildingsCB.SelectedItem == null || auditoriumsCB.SelectedItem == null)
-            {
-                dataGridView1.DataSource = null;
-                return;
-            }
+            if (buildingsCB.SelectedItem == null || auditoriumsCB.SelectedItem == null) return;
 
             string selectedDate = dateTimePicker1.Value.ToString("yyyy-MM-dd");
             string buildingId = ((Building)buildingsCB.SelectedItem).Id;
@@ -78,21 +115,11 @@ namespace Rezervaciya
             }
 
             dataGridView1.DataSource = displayList;
-            SetupGridUI();
+            UpdateButtonStyles();
         }
 
-        private void SetupGridUI()
+        private void UpdateButtonStyles()
         {
-            if (dataGridView1.Columns["TimeSlotId"] != null) dataGridView1.Columns["TimeSlotId"].Visible = false;
-            if (dataGridView1.Columns["AuditoriumId"] != null) dataGridView1.Columns["AuditoriumId"].Visible = false;
-            if (dataGridView1.Columns["OriginalRecord"] != null) dataGridView1.Columns["OriginalRecord"].Visible = false;
-
-            if (dataGridView1.Columns["TimeText"] != null) dataGridView1.Columns["TimeText"].HeaderText = "Время";
-            if (dataGridView1.Columns["AudText"] != null) dataGridView1.Columns["AudText"].HeaderText = "Аудитория";
-            if (dataGridView1.Columns["StatusText"] != null) dataGridView1.Columns["StatusText"].HeaderText = "Статус";
-
-            dataGridView1.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-
             foreach (DataGridViewRow row in dataGridView1.Rows)
             {
                 if (row.DataBoundItem is SlotDisplay slot)
@@ -102,44 +129,94 @@ namespace Rezervaciya
             }
         }
 
-        private async void DataGridView1_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        private void DataGridView1_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
-            if (e.RowIndex < 0) return;
-
-            var slot = (SlotDisplay)dataGridView1.Rows[e.RowIndex].DataBoundItem;
-
-            if (!slot.IsFree)
+            if (dataGridView1.Columns[e.ColumnIndex].Name == "ActionButton" && e.RowIndex >= 0)
             {
-                MessageBox.Show("Это время уже занято.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+                var slot = dataGridView1.Rows[e.RowIndex].DataBoundItem as SlotDisplay;
+                if (slot == null) return;
 
+                e.Value = slot.ButtonText;
+
+                var cell = dataGridView1.Rows[e.RowIndex].Cells[e.ColumnIndex];
+                cell.Style.BackColor = slot.IsFree ? System.Drawing.Color.Green : System.Drawing.Color.DarkRed;
+                cell.Style.ForeColor = System.Drawing.Color.White;
+                cell.Style.SelectionBackColor = slot.IsFree ? System.Drawing.Color.Green : System.Drawing.Color.DarkRed;
+            }
+        }
+
+        private async void DataGridView1_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || dataGridView1.Columns[e.ColumnIndex].Name != "ActionButton") return;
+
+            var slot = dataGridView1.Rows[e.RowIndex].DataBoundItem as SlotDisplay;
+            if (slot == null) return;
+
+            if (slot.IsFree)
+                await BookSlot(slot);
+            else
+                await CancelBooking(slot);
+        }
+
+        private async System.Threading.Tasks.Task BookSlot(SlotDisplay slot)
+        {
             var result = MessageBox.Show(
                 $"Забронировать {slot.AudText} на {slot.TimeText} ({dateTimePicker1.Value:dd.MM.yyyy})?",
                 "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 
-            if (result == DialogResult.Yes)
+            if (result != DialogResult.Yes) return;
+
+            var newRecord = new Record
             {
-                var newRecord = new Record
-                {
-                    Date = dateTimePicker1.Value.ToString("yyyy-MM-dd"),
-                    BuildingId = ((Building)buildingsCB.SelectedItem).Id,
-                    AuditoriumId = slot.AuditoriumId,
-                    TimeSlotId = slot.TimeSlotId,
-                    EquipmentId = equipmentCB.SelectedValue?.ToString() ?? ""
-                };
+                Date = dateTimePicker1.Value.ToString("yyyy-MM-dd"),
+                BuildingId = ((Building)buildingsCB.SelectedItem).Id,
+                AuditoriumId = slot.AuditoriumId,
+                TimeSlotId = slot.TimeSlotId,
+                EquipmentId = equipmentCB.SelectedValue?.ToString() ?? ""
+            };
 
-                bool success = await _webConnect.CreateRecordAsync(newRecord);
+            bool success = await _webConnect.CreateRecordAsync(newRecord);
 
-                if (success)
-                {
-                    MessageBox.Show("Заявка успешно создана!");
-                    await RefreshGrid();
-                }
-                else
-                {
-                    MessageBox.Show(_webConnect.LastErrorMessage);
-                }
+            if (success)
+            {
+                MessageBox.Show("Заявка успешно создана!");
+                await RefreshGrid();
+            }
+            else
+            {
+                MessageBox.Show(_webConnect.LastErrorMessage, "Ошибка");
+            }
+        }
+
+        private async System.Threading.Tasks.Task CancelBooking(SlotDisplay slot)
+        {
+            if (slot.OriginalRecord == null)
+            {
+                MessageBox.Show("Ошибка: Данные о заявке не найдены.", "Ошибка");
+                return;
+            }
+
+            if (slot.OriginalRecord.UserId != _webConnect.UserUid)
+            {
+                MessageBox.Show("Вы можете отменять только свои заявки!", "Доступ запрещен", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var result = MessageBox.Show($"Вы уверены, что хотите отменить заявку на {slot.TimeText}?",
+                "Отмена", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+
+            if (result != DialogResult.Yes) return;
+
+            bool success = await _webConnect.DeleteRecordAsync(slot.OriginalRecord.Id);
+
+            if (success)
+            {
+                MessageBox.Show("Заявка успешно отменена!");
+                await RefreshGrid();
+            }
+            else
+            {
+                MessageBox.Show("Не удалось отменить заявку. Ошибка: " + _webConnect.LastErrorMessage, "Ошибка");
             }
         }
     }

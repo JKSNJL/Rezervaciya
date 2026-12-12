@@ -12,6 +12,7 @@ namespace Rezervaciya
             InitializeComponent();
             _webConnect = webConnect;
             this.Load += MainForm_Load;
+            dataGridView1.CellContentClick += DataGridView1_CellContentClick;
         }
 
         private async void MainForm_Load(object sender, EventArgs e)
@@ -40,12 +41,60 @@ namespace Rezervaciya
             try
             {
                 var records = await _webConnect.GetUserRecordsDisplayAsync();
+
+                SetupGridForButtons();
                 dataGridView1.DataSource = records;
-                SetupGrid();
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Ошибка загрузки заявок: " + ex.Message);
+            }
+        }
+
+        private void SetupGridForButtons()
+        {
+            dataGridView1.AutoGenerateColumns = false;
+            dataGridView1.AllowUserToAddRows = false;
+            dataGridView1.Columns.Clear();
+
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Date", HeaderText = "Дата", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Time", HeaderText = "Время", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Building", HeaderText = "Корпус", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Auditorium", HeaderText = "Аудитория", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Equipment", HeaderText = "Оборудование", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+
+            dataGridView1.Columns.Add(new DataGridViewButtonColumn
+            {
+                Name = "CancelButton",
+                HeaderText = "Действие",
+                DataPropertyName = "ActionText",
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FlatStyle = FlatStyle.Flat
+            });
+        }
+
+        private async void DataGridView1_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || dataGridView1.Columns[e.ColumnIndex].Name != "CancelButton") return;
+
+            var record = dataGridView1.Rows[e.RowIndex].DataBoundItem as RecordDisplay;
+            if (record == null) return;
+
+            var result = MessageBox.Show($"Вы уверены, что хотите удалить заявку на {record.Date}?",
+                "Удаление заявки", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+
+            if (result == DialogResult.Yes)
+            {
+                bool success = await _webConnect.DeleteRecordAsync(record.Id);
+                if (success)
+                {
+                    MessageBox.Show("Заявка удалена.");
+                    await LoadRecordsGrid();
+                }
+                else
+                {
+                    MessageBox.Show(_webConnect.LastErrorMessage, "Ошибка");
+                }
             }
         }
 
@@ -55,19 +104,6 @@ namespace Rezervaciya
                 recordForm.ShowDialog(this);
 
             await LoadRecordsGrid();
-        }
-
-        private void SetupGrid()
-        {
-            if (dataGridView1.Columns["Id"] != null) dataGridView1.Columns["Id"].Visible = false;
-            if (dataGridView1.Columns["Date"] != null) dataGridView1.Columns["Date"].HeaderText = "Дата";
-            if (dataGridView1.Columns["Time"] != null) dataGridView1.Columns["Time"].HeaderText = "Время";
-            if (dataGridView1.Columns["Building"] != null) dataGridView1.Columns["Building"].HeaderText = "Корпус";
-            if (dataGridView1.Columns["Auditorium"] != null) dataGridView1.Columns["Auditorium"].HeaderText = "Аудитория";
-            if (dataGridView1.Columns["Equipment"] != null) dataGridView1.Columns["Equipment"].HeaderText = "Оборудование";
-            if (dataGridView1.Columns["Status"] != null) dataGridView1.Columns["Status"].HeaderText = "Статус";
-
-            dataGridView1.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         }
 
         private void EraseAuthDataBtn_Click(object sender, EventArgs e)

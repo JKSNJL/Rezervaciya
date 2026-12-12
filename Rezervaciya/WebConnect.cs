@@ -286,17 +286,17 @@ namespace Rezervaciya
             }
         }
 
-        public async Task<bool> CancelRecordAsync(string recordId)
+        public async Task<bool> DeleteRecordAsync(string recordId)
         {
             if (_dbClient == null) return false;
             try
             {
-                await _dbClient.Child("Records").Child(recordId).Child("Status").PutAsync("Cancelled");
+                await _dbClient.Child("Records").Child(recordId).DeleteAsync();
                 return true;
             }
             catch (Exception ex)
             {
-                LastErrorMessage = "Ошибка отмены заявки: " + ex.Message;
+                LastErrorMessage = "Ошибка удаления заявки: " + ex.Message;
                 return false;
             }
         }
