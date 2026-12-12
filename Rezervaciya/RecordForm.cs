@@ -1,13 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Windows.Forms;
-
-namespace Rezervaciya
+﻿namespace Rezervaciya
 {
     public partial class RecordForm : Form
     {
         private readonly WebConnect _webConnect;
+
         private List<Building> _buildings;
         private List<Auditorium> _currentAuditoriums;
         private List<TimeSlot> _timeSlots;
@@ -20,6 +16,7 @@ namespace Rezervaciya
             _webConnect = webConnect!;
 
             this.Load += RecordForm_Load;
+
             buildingsCB.SelectedIndexChanged += BuildingsCB_SelectedIndexChanged;
             auditoriumsCB.SelectedIndexChanged += AuditoriumsCB_SelectedIndexChanged;
             dateTimePicker1.ValueChanged += DatePicker_ValueChanged;
@@ -30,9 +27,9 @@ namespace Rezervaciya
 
         private async void RecordForm_Load(object sender, EventArgs e)
         {
-            _timeSlots = await _webConnect.GetTimeSlotsAsync();
-            _buildings = await _webConnect.GetBuildingsAsync();
-            _equipments = await _webConnect.GetEquipmentAsync();
+            _timeSlots = await _webConnect.GetCollectionAsync<TimeSlot>("TimeSlots");
+            _buildings = await _webConnect.GetCollectionAsync<Building>("Buildings");
+            _equipments = await _webConnect.GetCollectionAsync<Equipment>("Equipment");
 
             buildingsCB.DataSource = _buildings;
             buildingsCB.DisplayMember = "Name";
@@ -48,29 +45,13 @@ namespace Rezervaciya
         private void SetupGridColumns()
         {
             dataGridView1.AutoGenerateColumns = false;
-            dataGridView1.AllowUserToAddRows = false; 
+            dataGridView1.AllowUserToAddRows = false;
             dataGridView1.Columns.Clear();
 
-            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                DataPropertyName = "TimeText",
-                HeaderText = "Время",
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-            });
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "TimeText", HeaderText = "Время", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "AudText", HeaderText = "Аудитория", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
 
-            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                DataPropertyName = "AudText",
-                HeaderText = "Аудитория",
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-            });
-
-            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                DataPropertyName = "StatusText",
-                HeaderText = "Статус",
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-            });
+            dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "StatusText", HeaderText = "Статус", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
 
             dataGridView1.Columns.Add(new DataGridViewButtonColumn
             {
@@ -85,18 +66,51 @@ namespace Rezervaciya
         {
             if (buildingsCB.SelectedItem is Building selectedBuilding)
             {
-                _currentAuditoriums = await _webConnect.GetAuditoriumsByBuildingAsync(selectedBuilding.Id);
-                auditoriumsCB.DataSource = _currentAuditoriums;
-                auditoriumsCB.DisplayMember = "Name";
-                auditoriumsCB.ValueMember = "Id";
+                await LoadAuditoriumsAsync(selectedBuilding.Id);
             }
         }
 
-        private async void AuditoriumsCB_SelectedIndexChanged(object sender, EventArgs e) => await RefreshGrid();
+        private async Task LoadAuditoriumsAsync(string buildingId)
+        {
+            _currentAuditoriums = await _webConnect.GetAuditoriumsByBuildingAsync(buildingId);
+            auditoriumsCB.DataSource = _currentAuditoriums;
+            auditoriumsCB.DisplayMember = "Name";
+            auditoriumsCB.ValueMember = "Id";
+        }
 
+        private async void AuditoriumsCB_SelectedIndexChanged(object sender, EventArgs e) => await RefreshGrid();
         private async void DatePicker_ValueChanged(object sender, EventArgs e) => await RefreshGrid();
 
-        private void UpdateButtonStyles()
+        private async Task RefreshGrid()
+        {
+            if (buildingsCB.SelectedItem == null || auditoriumsCB.SelectedItem == null) return;
+
+            string selectedDate = dateTimePicker1.Value.ToString("yyyy-MM-dd");
+            string buildingId = ((Building)buildingsCB.SelectedItem).Id;
+            var selectedAud = (Auditorium)auditoriumsCB.SelectedItem;
+
+            _existingRecords = await _webConnect.GetRecordsForDateAsync(selectedDate, buildingId);
+
+            var displayList = new List<SlotDisplay>();
+
+            foreach (var time in _timeSlots)
+            {
+                var existing = _existingRecords.FirstOrDefault(r => r.AuditoriumId == selectedAud.Id && r.TimeSlotId == time.Id);
+
+                string email = "";
+                if (existing != null && _webConnect.UsersCache.ContainsKey(existing.UserId))
+                {
+                    email = _webConnect.UsersCache[existing.UserId];
+                }
+
+                displayList.Add(new SlotDisplay(time, selectedAud, existing, email));
+            }
+
+            dataGridView1.DataSource = displayList;
+            UpdateRowColors();
+        }
+
+        private void UpdateRowColors()
         {
             foreach (DataGridViewRow row in dataGridView1.Rows)
             {
@@ -131,34 +145,12 @@ namespace Rezervaciya
             if (slot == null) return;
 
             if (slot.IsFree)
-                await BookSlot(slot);
+                await BookSlotAsync(slot);
             else
-                await CancelBooking(slot);
+                await CancelBookingAsync(slot);
         }
 
-        private async System.Threading.Tasks.Task RefreshGrid()
-                {
-                    if (buildingsCB.SelectedItem == null || auditoriumsCB.SelectedItem == null) return;
-
-                    string selectedDate = dateTimePicker1.Value.ToString("yyyy-MM-dd");
-                    string buildingId = ((Building)buildingsCB.SelectedItem).Id;
-                    var selectedAud = (Auditorium)auditoriumsCB.SelectedItem;
-
-                    _existingRecords = await _webConnect.GetRecordsForDateAsync(selectedDate, buildingId);
-
-                    var displayList = new List<SlotDisplay>();
-
-                    foreach (var time in _timeSlots)
-                    {
-                        var existing = _existingRecords.FirstOrDefault(r => r.AuditoriumId == selectedAud.Id && r.TimeSlotId == time.Id);
-                        displayList.Add(new SlotDisplay(time, selectedAud, existing));
-                    }
-
-                    dataGridView1.DataSource = displayList;
-                    UpdateButtonStyles();
-                }
-
-        private async System.Threading.Tasks.Task BookSlot(SlotDisplay slot)
+        private async Task BookSlotAsync(SlotDisplay slot)
         {
             var result = MessageBox.Show(
                 $"Забронировать {slot.AudText} на {slot.TimeText} ({dateTimePicker1.Value:dd.MM.yyyy})?",
@@ -188,7 +180,7 @@ namespace Rezervaciya
             }
         }
 
-        private async System.Threading.Tasks.Task CancelBooking(SlotDisplay slot)
+        private async Task CancelBookingAsync(SlotDisplay slot)
         {
             if (slot.OriginalRecord == null)
             {

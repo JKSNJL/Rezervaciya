@@ -1,41 +1,11 @@
-﻿using System.Collections.Generic;
-
-namespace Rezervaciya
+﻿namespace Rezervaciya
 {
-    #region Models for Firebase Database
-
-    public class UserProfile
-    {
-        public string Email { get; set; }
-    }
-
-    public class TimeSlot
-    {
-        public string Id { get; set; }
-        public int Order { get; set; }
-        public string TimeRange { get; set; }
-    }
-
-    public class Auditorium
-    {
-        public string Id { get; set; }
-        public string Name { get; set; }
-        public int Capacity { get; set; }
-        public string Equipment { get; set; }
-    }
-
-    public class Building
-    {
-        public string Id { get; set; }
-        public string Name { get; set; }
-        public Dictionary<string, bool> AuditoriumsIds { get; set; }
-    }
-
-    public class Equipment
-    {
-        public string Id { get; set; }
-        public string Name { get; set; }
-    }
+    #region BDModels
+    public class UserProfile { public string Email { get; set; } }
+    public class TimeSlot { public string Id { get; set; } public int Order { get; set; } public string TimeRange { get; set; } }
+    public class Auditorium { public string Id { get; set; } public string Name { get; set; } public int Capacity { get; set; } public string Equipment { get; set; } }
+    public class Building { public string Id { get; set; } public string Name { get; set; } public Dictionary<string, bool> AuditoriumsIds { get; set; } }
+    public class Equipment { public string Id { get; set; } public string Name { get; set; } }
 
     public class Record
     {
@@ -48,21 +18,19 @@ namespace Rezervaciya
         public string Date { get; set; }
         public string Status { get; set; }
     }
-
     #endregion
 
-    #region Display Model
-
+    #region ViewModel
     public class RecordDisplay
     {
-        public string Id { get; set; } 
+        public string Id { get; set; }
         public string Date { get; set; }
         public string Time { get; set; }
         public string Building { get; set; }
         public string Auditorium { get; set; }
         public string Equipment { get; set; }
         public string Status { get; set; }
-        public string ActionText => "Отменить"; 
+        public string ActionText => "Отменить";
 
         public RecordDisplay() { }
 
@@ -87,21 +55,31 @@ namespace Rezervaciya
         public string StatusText { get; set; }
         public bool IsFree { get; set; }
         public Record OriginalRecord { get; set; }
+
         public string ButtonText => IsFree ? "Забронировать" : "Отменить";
 
         public SlotDisplay() { }
 
-        public SlotDisplay(TimeSlot time, Auditorium aud, Record existing)
+        public SlotDisplay(TimeSlot time, Auditorium aud, Record existing, string userEmail = "")
         {
             TimeSlotId = time.Id;
             AuditoriumId = aud.Id;
             TimeText = time.TimeRange;
             AudText = aud.Name;
             IsFree = existing == null;
-            StatusText = existing == null ? "Свободно" : $"Занято ({existing.UserId})";
             OriginalRecord = existing;
+
+            if (IsFree)
+            {
+                StatusText = "Свободно";
+            }
+            else
+            {
+                StatusText = string.IsNullOrEmpty(userEmail)
+                    ? "Занято"
+                    : $"Занято ({userEmail})";
+            }
         }
     }
-
     #endregion
 }

@@ -1,7 +1,4 @@
-﻿using System;
-using System.Windows.Forms;
-
-namespace Rezervaciya
+﻿namespace Rezervaciya
 {
     public partial class MainForm : Form
     {
@@ -102,6 +99,7 @@ namespace Rezervaciya
         {
             try
             {
+                dataGridView1.DataSource = null;
                 var records = await _webConnect.GetUserRecordsDisplayAsync();
 
                 SetupGridForButtons();

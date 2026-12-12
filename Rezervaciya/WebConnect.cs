@@ -3,10 +3,6 @@ using Firebase.Auth.Providers;
 using Firebase.Auth.Repository;
 using Firebase.Database;
 using Firebase.Database.Query;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace Rezervaciya
 {
@@ -24,6 +20,7 @@ namespace Rezervaciya
         private FirebaseClient _dbClient;
 
         public string LastErrorMessage { get; private set; } = "";
+        public Dictionary<string, string> UsersCache { get; private set; } = new Dictionary<string, string>();
 
         public WebConnect(FirebaseSettings settings)
         {
@@ -61,6 +58,7 @@ namespace Rezervaciya
         {
             _authClient.SignOut();
             _dbClient = null;
+            UsersCache.Clear();
         }
 
         #region Auth Methods
@@ -121,40 +119,40 @@ namespace Rezervaciya
 
         #region Data Methods
 
-        public async Task<List<TimeSlot>> GetTimeSlotsAsync()
+        // (Дженерик для полей)
+        public async Task<List<T>> GetCollectionAsync<T>(string nodeName) where T : class, new()
         {
-            if (_dbClient == null) return new List<TimeSlot>();
+            if (_dbClient == null) return new List<T>();
+
             try
             {
-                var items = await _dbClient.Child("TimeSlots").OnceAsync<TimeSlot>();
-                var list = new List<TimeSlot>();
+                var items = await _dbClient.Child(nodeName).OnceAsync<T>();
+                var list = new List<T>();
+
                 foreach (var item in items)
                 {
-                    var slot = item.Object;
-                    slot.Id = item.Key;
-                    list.Add(slot);
-                }
-                return list.OrderBy(s => s.Order).ToList();
-            }
-            catch (Exception ex)
-            {
-                LastErrorMessage = "Ошибка загрузки времени: " + ex.Message;
-                return new List<TimeSlot>();
-            }
-        }
+                    var obj = item.Object;
+                    var idProperty = typeof(T).GetProperty("Id");
 
-        public async Task<List<Equipment>> GetEquipmentAsync()
-        {
-            if (_dbClient == null) return new List<Equipment>();
-            try
-            {
-                var items = await _dbClient.Child("Equipment").OnceAsync<Equipment>();
-                return items.Select(x => { x.Object.Id = x.Key; return x.Object; }).ToList();
+                    if (idProperty != null && idProperty.CanWrite)
+                    {
+                        idProperty.SetValue(obj, item.Key);
+                    }
+
+                    list.Add(obj);
+                }
+
+                if (typeof(T) == typeof(TimeSlot))
+                {
+                    return list.OrderBy(x => ((TimeSlot)(object)x).Order).ToList();
+                }
+
+                return list;
             }
             catch (Exception ex)
             {
-                LastErrorMessage = "Ошибка загрузки оборудования: " + ex.Message;
-                return new List<Equipment>();
+                LastErrorMessage = $"Ошибка загрузки узла {nodeName}: " + ex.Message;
+                return new List<T>();
             }
         }
 
@@ -177,25 +175,25 @@ namespace Rezervaciya
                 var timeTask = _dbClient.Child("TimeSlots").OnceAsync<TimeSlot>();
                 var buildTask = _dbClient.Child("Buildings").OnceAsync<Building>();
                 var audTask = _dbClient.Child("Auditoriums").OnceAsync<Auditorium>();
-                var eqTask = _dbClient.Child("Equipment").OnceAsync<Equipment>(); 
+                var eqTask = _dbClient.Child("Equipment").OnceAsync<Equipment>();
 
                 await Task.WhenAll(timeTask, buildTask, audTask, eqTask);
 
                 var times = timeTask.Result.ToDictionary(x => x.Key, x => x.Object);
                 var builds = buildTask.Result.ToDictionary(x => x.Key, x => x.Object);
                 var auds = audTask.Result.ToDictionary(x => x.Key, x => x.Object);
-                var eqs = eqTask.Result.ToDictionary(x => x.Key, x => x.Object); 
+                var eqs = eqTask.Result.ToDictionary(x => x.Key, x => x.Object);
 
                 var result = new List<RecordDisplay>();
                 foreach (var item in recordItems)
                 {
                     var rec = item.Object;
-                    rec.Id = item.Key; 
+                    rec.Id = item.Key;
 
                     times.TryGetValue(rec.TimeSlotId ?? "", out var time);
                     builds.TryGetValue(rec.BuildingId ?? "", out var build);
                     auds.TryGetValue(rec.AuditoriumId ?? "", out var aud);
-                    eqs.TryGetValue(rec.EquipmentId ?? "", out var eq); 
+                    eqs.TryGetValue(rec.EquipmentId ?? "", out var eq);
 
                     result.Add(new RecordDisplay(rec, time, build, aud, eq));
                 }
@@ -206,21 +204,6 @@ namespace Rezervaciya
             {
                 LastErrorMessage = "Ошибка загрузки заявок: " + ex.Message;
                 return new List<RecordDisplay>();
-            }
-        }
-
-        public async Task<List<Building>> GetBuildingsAsync()
-        {
-            if (_dbClient == null) return new List<Building>();
-            try
-            {
-                var items = await _dbClient.Child("Buildings").OnceAsync<Building>();
-                return items.Select(x => { x.Object.Id = x.Key; return x.Object; }).ToList();
-            }
-            catch (Exception ex)
-            {
-                LastErrorMessage = "Ошибка загрузки корпусов: " + ex.Message;
-                return new List<Building>();
             }
         }
 
@@ -256,6 +239,13 @@ namespace Rezervaciya
             if (_dbClient == null) return new List<Record>();
             try
             {
+                if (UsersCache.Count == 0)
+                {
+                    var users = await _dbClient.Child("Users").OnceAsync<UserProfile>();
+                    foreach (var u in users)
+                        UsersCache[u.Key] = u.Object.Email;
+                }
+
                 var allRecords = await _dbClient.Child("Records").OnceAsync<Record>();
                 return allRecords
                     .Select(x => { x.Object.Id = x.Key; return x.Object; })
