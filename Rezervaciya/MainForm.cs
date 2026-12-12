@@ -10,7 +10,7 @@ namespace Rezervaciya
         public MainForm(WebConnect webConnect)
         {
             InitializeComponent();
-            _webConnect = webConnect;
+            _webConnect = webConnect!;
             this.Load += MainForm_Load;
             dataGridView1.CellContentClick += DataGridView1_CellContentClick;
         }
@@ -19,36 +19,6 @@ namespace Rezervaciya
         {
             await LoadProfile();
             await LoadRecordsGrid();
-        }
-
-        private async System.Threading.Tasks.Task LoadProfile()
-        {
-            try
-            {
-                var profile = await _webConnect.GetUserProfileAsync();
-                nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
-                    ? $"Привет, {profile.Email.Split('@')[0]}!"
-                    : "Привет, пользователь!";
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Ошибка загрузки профиля: " + ex.Message);
-            }
-        }
-
-        private async System.Threading.Tasks.Task LoadRecordsGrid()
-        {
-            try
-            {
-                var records = await _webConnect.GetUserRecordsDisplayAsync();
-
-                SetupGridForButtons();
-                dataGridView1.DataSource = records;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Ошибка загрузки заявок: " + ex.Message);
-            }
         }
 
         private void SetupGridForButtons()
@@ -111,6 +81,36 @@ namespace Rezervaciya
             _webConnect.Logout();
             this.DialogResult = DialogResult.Retry;
             this.Close();
+        }
+
+        private async System.Threading.Tasks.Task LoadProfile()
+            {
+                try
+                {
+                    var profile = await _webConnect.GetUserProfileAsync();
+                    nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
+                        ? $"Привет, {profile.Email.Split('@')[0]}!"
+                        : "Привет, пользователь!";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Ошибка загрузки профиля: " + ex.Message);
+                }
+            }
+
+        private async System.Threading.Tasks.Task LoadRecordsGrid()
+        {
+            try
+            {
+                var records = await _webConnect.GetUserRecordsDisplayAsync();
+
+                SetupGridForButtons();
+                dataGridView1.DataSource = records;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка загрузки заявок: " + ex.Message);
+            }
         }
     }
 }

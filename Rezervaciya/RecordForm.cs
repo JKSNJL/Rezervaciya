@@ -17,7 +17,7 @@ namespace Rezervaciya
         public RecordForm(WebConnect webConnect)
         {
             InitializeComponent();
-            _webConnect = webConnect;
+            _webConnect = webConnect!;
 
             this.Load += RecordForm_Load;
             buildingsCB.SelectedIndexChanged += BuildingsCB_SelectedIndexChanged;
@@ -96,28 +96,6 @@ namespace Rezervaciya
 
         private async void DatePicker_ValueChanged(object sender, EventArgs e) => await RefreshGrid();
 
-        private async System.Threading.Tasks.Task RefreshGrid()
-        {
-            if (buildingsCB.SelectedItem == null || auditoriumsCB.SelectedItem == null) return;
-
-            string selectedDate = dateTimePicker1.Value.ToString("yyyy-MM-dd");
-            string buildingId = ((Building)buildingsCB.SelectedItem).Id;
-            var selectedAud = (Auditorium)auditoriumsCB.SelectedItem;
-
-            _existingRecords = await _webConnect.GetRecordsForDateAsync(selectedDate, buildingId);
-
-            var displayList = new List<SlotDisplay>();
-
-            foreach (var time in _timeSlots)
-            {
-                var existing = _existingRecords.FirstOrDefault(r => r.AuditoriumId == selectedAud.Id && r.TimeSlotId == time.Id);
-                displayList.Add(new SlotDisplay(time, selectedAud, existing));
-            }
-
-            dataGridView1.DataSource = displayList;
-            UpdateButtonStyles();
-        }
-
         private void UpdateButtonStyles()
         {
             foreach (DataGridViewRow row in dataGridView1.Rows)
@@ -157,6 +135,28 @@ namespace Rezervaciya
             else
                 await CancelBooking(slot);
         }
+
+        private async System.Threading.Tasks.Task RefreshGrid()
+                {
+                    if (buildingsCB.SelectedItem == null || auditoriumsCB.SelectedItem == null) return;
+
+                    string selectedDate = dateTimePicker1.Value.ToString("yyyy-MM-dd");
+                    string buildingId = ((Building)buildingsCB.SelectedItem).Id;
+                    var selectedAud = (Auditorium)auditoriumsCB.SelectedItem;
+
+                    _existingRecords = await _webConnect.GetRecordsForDateAsync(selectedDate, buildingId);
+
+                    var displayList = new List<SlotDisplay>();
+
+                    foreach (var time in _timeSlots)
+                    {
+                        var existing = _existingRecords.FirstOrDefault(r => r.AuditoriumId == selectedAud.Id && r.TimeSlotId == time.Id);
+                        displayList.Add(new SlotDisplay(time, selectedAud, existing));
+                    }
+
+                    dataGridView1.DataSource = displayList;
+                    UpdateButtonStyles();
+                }
 
         private async System.Threading.Tasks.Task BookSlot(SlotDisplay slot)
         {
