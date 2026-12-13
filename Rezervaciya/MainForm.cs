@@ -8,8 +8,8 @@
         {
             InitializeComponent();
             _webConnect = webConnect!;
-            this.Load += MainForm_Load;
-            dataGridView1.CellContentClick += DataGridView1_CellContentClick;
+            this.Load += MainForm_Load!;
+            dataGridView1.CellContentClick += DataGridView1_CellContentClick!;
         }
 
         private async void MainForm_Load(object sender, EventArgs e)
@@ -52,7 +52,7 @@
 
             if (result == DialogResult.Yes)
             {
-                bool success = await _webConnect.DeleteRecordAsync(record.Id);
+                bool success = await _webConnect.Data.DeleteRecordAsync(record.Id);
                 if (success)
                 {
                     MessageBox.Show("Заявка удалена.");
@@ -60,7 +60,7 @@
                 }
                 else
                 {
-                    MessageBox.Show(_webConnect.LastErrorMessage, "Ошибка");
+                    MessageBox.Show(_webConnect.Data.LastErrorMessage, "Ошибка");
                 }
             }
         }
@@ -75,7 +75,7 @@
 
         private void EraseAuthDataBtn_Click(object sender, EventArgs e)
         {
-            _webConnect.Logout();
+            _webConnect.Auth.Logout();
             this.DialogResult = DialogResult.Retry;
             this.Close();
         }
@@ -84,7 +84,7 @@
             {
                 try
                 {
-                    var profile = await _webConnect.GetUserProfileAsync();
+                    var profile = await _webConnect.Data.GetUserProfileAsync();
                     nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
                         ? $"Привет, {profile.Email.Split('@')[0]}!"
                         : "Привет, пользователь!";
@@ -100,7 +100,7 @@
             try
             {
                 dataGridView1.DataSource = null;
-                var records = await _webConnect.GetUserRecordsDisplayAsync();
+                var records = await _webConnect.Data.GetUserRecordsDisplayAsync();
 
                 SetupGridForButtons();
                 dataGridView1.DataSource = records;

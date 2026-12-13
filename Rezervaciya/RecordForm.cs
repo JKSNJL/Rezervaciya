@@ -1,4 +1,6 @@
-﻿namespace Rezervaciya
+﻿using static System.Runtime.InteropServices.JavaScript.JSType;
+
+namespace Rezervaciya
 {
     public partial class RecordForm : Form
     {
@@ -17,19 +19,19 @@
 
             this.Load += RecordForm_Load;
 
-            buildingsCB.SelectedIndexChanged += BuildingsCB_SelectedIndexChanged;
-            auditoriumsCB.SelectedIndexChanged += AuditoriumsCB_SelectedIndexChanged;
-            dateTimePicker1.ValueChanged += DatePicker_ValueChanged;
+            buildingsCB.SelectedIndexChanged += BuildingsCB_SelectedIndexChanged!;
+            auditoriumsCB.SelectedIndexChanged += AuditoriumsCB_SelectedIndexChanged!;
+            dateTimePicker1.ValueChanged += DatePicker_ValueChanged!;
 
-            dataGridView1.CellFormatting += DataGridView1_CellFormatting;
-            dataGridView1.CellContentClick += DataGridView1_CellContentClick;
+            dataGridView1.CellFormatting += DataGridView1_CellFormatting!;
+            dataGridView1.CellContentClick += DataGridView1_CellContentClick!;
         }
 
         private async void RecordForm_Load(object sender, EventArgs e)
         {
-            _timeSlots = await _webConnect.GetCollectionAsync<TimeSlot>("TimeSlots");
-            _buildings = await _webConnect.GetCollectionAsync<Building>("Buildings");
-            _equipments = await _webConnect.GetCollectionAsync<Equipment>("Equipment");
+            _timeSlots = await _webConnect.Data.GetCollectionAsync<TimeSlot>("TimeSlots");
+            _buildings = await _webConnect.Data.GetCollectionAsync<Building>("Buildings");
+            _equipments = await _webConnect.Data.GetCollectionAsync<Equipment>("Equipment");
 
             buildingsCB.DataSource = _buildings;
             buildingsCB.DisplayMember = "Name";
@@ -72,7 +74,7 @@
 
         private async Task LoadAuditoriumsAsync(string buildingId)
         {
-            _currentAuditoriums = await _webConnect.GetAuditoriumsByBuildingAsync(buildingId);
+            _currentAuditoriums = await _webConnect.Data.GetAuditoriumsByBuildingAsync(buildingId);
             auditoriumsCB.DataSource = _currentAuditoriums;
             auditoriumsCB.DisplayMember = "Name";
             auditoriumsCB.ValueMember = "Id";
@@ -89,7 +91,7 @@
             string buildingId = ((Building)buildingsCB.SelectedItem).Id;
             var selectedAud = (Auditorium)auditoriumsCB.SelectedItem;
 
-            _existingRecords = await _webConnect.GetRecordsForDateAsync(selectedDate, buildingId);
+            _existingRecords = await _webConnect.Data.GetRecordsForDateAsync(selectedDate, buildingId);
 
             var displayList = new List<SlotDisplay>();
 
@@ -98,9 +100,9 @@
                 var existing = _existingRecords.FirstOrDefault(r => r.AuditoriumId == selectedAud.Id && r.TimeSlotId == time.Id);
 
                 string email = "";
-                if (existing != null && _webConnect.UsersCache.ContainsKey(existing.UserId))
+                if (existing != null && _webConnect.Data.UsersCache.ContainsKey(existing.UserId))
                 {
-                    email = _webConnect.UsersCache[existing.UserId];
+                    email = _webConnect.Data.UsersCache[existing.UserId];
                 }
 
                 displayList.Add(new SlotDisplay(time, selectedAud, existing, email));
@@ -167,7 +169,7 @@
                 EquipmentId = equipmentCB.SelectedValue?.ToString() ?? ""
             };
 
-            bool success = await _webConnect.CreateRecordAsync(newRecord);
+            bool success = await _webConnect.Data.CreateRecordAsync(newRecord);
 
             if (success)
             {
@@ -176,7 +178,7 @@
             }
             else
             {
-                MessageBox.Show(_webConnect.LastErrorMessage, "Ошибка");
+                MessageBox.Show(_webConnect.Data.LastErrorMessage, "Ошибка");
             }
         }
 
@@ -188,7 +190,7 @@
                 return;
             }
 
-            if (slot.OriginalRecord.UserId != _webConnect.UserUid)
+            if (slot.OriginalRecord.UserId != _webConnect.Auth.UserUid)
             {
                 MessageBox.Show("Вы можете отменять только свои заявки!", "Доступ запрещен", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -199,7 +201,7 @@
 
             if (result != DialogResult.Yes) return;
 
-            bool success = await _webConnect.DeleteRecordAsync(slot.OriginalRecord.Id);
+            bool success = await _webConnect.Data.DeleteRecordAsync(slot.OriginalRecord.Id);
 
             if (success)
             {
@@ -208,7 +210,7 @@
             }
             else
             {
-                MessageBox.Show("Не удалось отменить заявку. Ошибка: " + _webConnect.LastErrorMessage, "Ошибка");
+                MessageBox.Show("Не удалось отменить заявку. Ошибка: " + _webConnect.Data.LastErrorMessage, "Ошибка");
             }
         }
     }

@@ -20,7 +20,7 @@ namespace Rezervaciya
 
         private void EraseAuthDataBtn_Click(object sender, EventArgs e)
         {
-            _webConnect.Logout();
+            _webConnect.Auth.Logout();
             this.DialogResult = DialogResult.Retry;
             this.Close();
         }

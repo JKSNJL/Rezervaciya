@@ -14,22 +14,16 @@ namespace Rezervaciya
         {
             try
             {
-                bool isSuccess = await _webConnect.CheckLoginAndPasswordAsync(
-                    loginField.Text.Trim(), passwordField.Text);
-
+                bool isSuccess = await _webConnect.Auth.CheckLoginAndPasswordAsync(loginField.Text.Trim(), passwordField.Text);
                 if (isSuccess)
                 {
-                    if (!checkBox1.Checked)
-                        _webConnect.ClearDiskSession();
+                    if (!checkBox1.Checked) _webConnect.Auth.ClearDiskSession();
 
                     this.DialogResult = DialogResult.OK;
                     this.Close();
                 }
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message, "Ошибка");
-            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка"); }
         }
     }
 }

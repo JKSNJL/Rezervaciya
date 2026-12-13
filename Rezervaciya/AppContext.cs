@@ -15,15 +15,15 @@ namespace Rezervaciya
             IConfiguration config = builder.Build();
             var settings = config.GetSection("Firebase").Get<FirebaseSettings>();
 
-            _webConnect = new WebConnect(settings);
-            Application.Idle += OnIdle;
+            _webConnect = new WebConnect(settings!);
+            Application.Idle += OnIdle!;
         }
 
         private async void OnIdle(object sender, EventArgs e)
         {
-            Application.Idle -= OnIdle;
+            Application.Idle -= OnIdle!;
 
-            if (await _webConnect.TryAutoLoginAsync())
+            if (await _webConnect.Auth.TryAutoLoginAsync())
                 await OpenFormBasedOnRole();
             else
                 ShowForm(new LoginForm(_webConnect));
@@ -33,7 +33,7 @@ namespace Rezervaciya
         {
             try
             {
-                bool isAdmin = await _webConnect.IsUserAdminAsync();
+                bool isAdmin = await _webConnect.Auth.IsUserAdminAsync();
 
                 if (isAdmin)
                     ShowForm(new AdminForm(_webConnect));
@@ -49,30 +49,22 @@ namespace Rezervaciya
 
         private void ShowForm(Form form)
         {
-            this.MainForm = null;
-
             form.FormClosed += async (sender, e) =>
             {
-                try
+                switch (form.DialogResult)
                 {
-                    switch (form.DialogResult)
-                    {
-                        case DialogResult.OK:
-                            await OpenFormBasedOnRole();
-                            break;
+                    case DialogResult.OK:
+                        await OpenFormBasedOnRole();
+                        break;
 
-                        case DialogResult.Retry:
-                            ShowForm(new LoginForm(_webConnect));
-                            break;
+                    case DialogResult.Retry:
+                        ShowForm(new LoginForm(_webConnect));
+                        break;
 
-                        default:
-                            ExitThread();
-                            break;
-                    }
+                    default:
+                        ExitThread();
+                        break;
                 }
-                catch (Exception ex)
-                { ExitThread(); }
-                    
             };
 
             this.MainForm = form;

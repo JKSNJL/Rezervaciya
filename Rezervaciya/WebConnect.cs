@@ -8,24 +8,56 @@ namespace Rezervaciya
 {
     public class FirebaseSettings
     {
-        public string ApiKey { get; set; }
-        public string AuthDomain { get; set; }
-        public string DatabaseUrl { get; set; }
+        public required string ApiKey { get; set; }
+        public required string AuthDomain { get; set; }
+        public required string DatabaseUrl { get; set; }
     }
 
     public class WebConnect
     {
-        private readonly FirebaseAuthClient _authClient;
-        private readonly string _databaseUrl;
-        private FirebaseClient _dbClient;
-
-        public string LastErrorMessage { get; private set; } = "";
-        public Dictionary<string, string> UsersCache { get; private set; } = new Dictionary<string, string>();
+        public IAuthService Auth { get; }
+        public IDataService Data { get; }
 
         public WebConnect(FirebaseSettings settings)
         {
-            _databaseUrl = settings.DatabaseUrl;
+            Auth = new AuthService(settings);
 
+            Data = new DataService(settings, Auth);
+        }
+    }
+
+    public interface IAuthService
+        {
+            string CurrentUserEmail { get; }
+            string UserUid { get; }
+            Task<bool> TryAutoLoginAsync();
+            Task<bool> CheckLoginAndPasswordAsync(string login, string password);
+            Task<bool> IsUserAdminAsync();
+            Task<string> GetIdTokenAsync();
+            void Logout();
+            void ClearDiskSession();
+        }
+
+    public interface IDataService
+    {
+        string LastErrorMessage { get; }
+        Dictionary<string, string> UsersCache { get; }
+
+        Task<UserProfile> GetUserProfileAsync();
+        Task<List<T>> GetCollectionAsync<T>(string nodeName) where T : class, new();
+        Task<List<RecordDisplay>> GetUserRecordsDisplayAsync();
+        Task<List<Auditorium>> GetAuditoriumsByBuildingAsync(string buildingId);
+        Task<List<Record>> GetRecordsForDateAsync(string date, string buildingId);
+        Task<bool> CreateRecordAsync(Record record);
+        Task<bool> DeleteRecordAsync(string recordId);
+    }
+
+    public class AuthService : IAuthService
+    {
+        private readonly FirebaseAuthClient _authClient;
+
+        public AuthService(FirebaseSettings settings)
+        {
             var config = new FirebaseAuthConfig
             {
                 ApiKey = settings.ApiKey,
@@ -33,44 +65,24 @@ namespace Rezervaciya
                 Providers = [new EmailProvider()],
                 UserRepository = new FileUserRepository("RezervaciyaApp")
             };
-
             _authClient = new FirebaseAuthClient(config);
         }
 
-        public string CurrentUserEmail => _authClient.User?.Info?.Email;
-        public string UserUid => _authClient.User?.Uid;
+        public string CurrentUserEmail => _authClient.User.Info.Email!;
+        public string UserUid => _authClient.User.Uid!;
 
-        private void InitDbClient(string idToken)
+        public async Task<string> GetIdTokenAsync()
         {
-            _dbClient = new FirebaseClient(_databaseUrl, new FirebaseOptions
-            {
-                AuthTokenAsyncFactory = () => Task.FromResult(idToken)
-            });
+            if (_authClient.User == null) return null;
+            return await _authClient.User.GetIdTokenAsync(true);
         }
-
-        public void ClearDiskSession()
-        {
-            try { new FileUserRepository("RezervaciyaApp").DeleteUser(); }
-            catch { }
-        }
-
-        public void Logout()
-        {
-            _authClient.SignOut();
-            _dbClient = null;
-            UsersCache.Clear();
-        }
-
-        #region Auth Methods
 
         public async Task<bool> TryAutoLoginAsync()
         {
             if (_authClient.User == null) return false;
-
             try
             {
-                string idToken = await _authClient.User.GetIdTokenAsync(true);
-                InitDbClient(idToken);
+                await _authClient.User.GetIdTokenAsync(true);
                 return true;
             }
             catch { return false; }
@@ -81,9 +93,7 @@ namespace Rezervaciya
             try
             {
                 string virtualEmail = $"{login}@rezervaciya.local";
-                UserCredential userCredential = await _authClient.SignInWithEmailAndPasswordAsync(virtualEmail, password);
-                string idToken = await userCredential.User.GetIdTokenAsync();
-                InitDbClient(idToken);
+                await _authClient.SignInWithEmailAndPasswordAsync(virtualEmail, password);
                 return true;
             }
             catch (FirebaseAuthException ex)
@@ -92,50 +102,63 @@ namespace Rezervaciya
             }
         }
 
+        public Task<bool> IsUserAdminAsync()
+        {
+            string email = CurrentUserEmail;
+            if (string.IsNullOrEmpty(email)) return Task.FromResult(false);
+
+            // "костыль" для админа
+            return Task.FromResult(email.StartsWith("admin", StringComparison.OrdinalIgnoreCase));
+        }
+
+        public void ClearDiskSession()
+        {
+            try { new FileUserRepository("RezervaciyaApp").DeleteUser(); }
+            catch { }
+        }
+
+        public void Logout() => _authClient.SignOut();
+    }
+
+    public class DataService : IDataService
+    {
+        private readonly FirebaseClient _dbClient;
+        private readonly IAuthService _authService;
+
+        public string LastErrorMessage { get; private set; } = "";
+        public Dictionary<string, string> UsersCache { get; private set; } = new Dictionary<string, string>();
+
+        public DataService(FirebaseSettings settings, IAuthService authService)
+        {
+            _authService = authService;
+            _dbClient = new FirebaseClient(settings.DatabaseUrl, new FirebaseOptions
+            {
+                AuthTokenAsyncFactory = () => _authService.GetIdTokenAsync()
+            });
+        }
+
         public async Task<UserProfile> GetUserProfileAsync()
         {
-            if (_dbClient == null || string.IsNullOrEmpty(UserUid)) return null;
-
+            if (string.IsNullOrEmpty(_authService.UserUid)) return null!;
             try
             {
-                UserProfile profile = await _dbClient.Child("Users").Child(UserUid).OnceSingleAsync<UserProfile>();
-
+                var profile = await _dbClient.Child("Users").Child(_authService.UserUid).OnceSingleAsync<UserProfile>();
                 if (profile == null || string.IsNullOrEmpty(profile.Email))
                 {
-                    profile = new UserProfile { Email = CurrentUserEmail };
-                    await _dbClient.Child("Users").Child(UserUid).PutAsync(profile);
+                    profile = new UserProfile { Email = _authService.CurrentUserEmail };
+                    await _dbClient.Child("Users").Child(_authService.UserUid).PutAsync(profile);
                 }
                 return profile;
             }
             catch (Exception ex)
             {
                 LastErrorMessage = "Ошибка загрузки профиля: " + ex.Message;
-                return null;
+                return null!;
             }
         }
 
-        //костыль для админа
-        public Task<bool> IsUserAdminAsync()
-        {
-            string email = CurrentUserEmail; 
-    
-            if (string.IsNullOrEmpty(email))
-                return Task.FromResult(false);
-
-            bool isAdmin = email.StartsWith("admin", StringComparison.OrdinalIgnoreCase);
-
-            return Task.FromResult(isAdmin);
-        }
-
-        #endregion
-
-        #region Data Methods
-
-        // (Дженерик для полей)
         public async Task<List<T>> GetCollectionAsync<T>(string nodeName) where T : class, new()
         {
-            if (_dbClient == null) return new List<T>();
-
             try
             {
                 var items = await _dbClient.Child(nodeName).OnceAsync<T>();
@@ -145,19 +168,13 @@ namespace Rezervaciya
                 {
                     var obj = item.Object;
                     var idProperty = typeof(T).GetProperty("Id");
-
                     if (idProperty != null && idProperty.CanWrite)
-                    {
                         idProperty.SetValue(obj, item.Key);
-                    }
-
                     list.Add(obj);
                 }
 
                 if (typeof(T) == typeof(TimeSlot))
-                {
                     return list.OrderBy(x => ((TimeSlot)(object)x).Order).ToList();
-                }
 
                 return list;
             }
@@ -170,31 +187,26 @@ namespace Rezervaciya
 
         public async Task<List<RecordDisplay>> GetUserRecordsDisplayAsync()
         {
-            if (_dbClient == null || string.IsNullOrEmpty(UserUid))
-                return new List<RecordDisplay>();
+            if (string.IsNullOrEmpty(_authService.UserUid)) return new List<RecordDisplay>();
 
             try
             {
-                var recordItems = await _dbClient
-                    .Child("Records")
-                    .OrderBy("UserId")
-                    .EqualTo(UserUid)
-                    .OnceAsync<Record>();
+                var recordItems = await _dbClient.Child("Records")
+                    .OrderBy("UserId").EqualTo(_authService.UserUid).OnceAsync<Record>();
 
-                if (recordItems.Count == 0)
-                    return new List<RecordDisplay>();
+                if (recordItems.Count == 0) return new List<RecordDisplay>();
 
-                var timeTask = _dbClient.Child("TimeSlots").OnceAsync<TimeSlot>();
-                var buildTask = _dbClient.Child("Buildings").OnceAsync<Building>();
-                var audTask = _dbClient.Child("Auditoriums").OnceAsync<Auditorium>();
-                var eqTask = _dbClient.Child("Equipment").OnceAsync<Equipment>();
+                var timesTask = GetCollectionAsync<TimeSlot>("TimeSlots");
+                var buildsTask = GetCollectionAsync<Building>("Buildings");
+                var audsTask = GetCollectionAsync<Auditorium>("Auditoriums");
+                var eqsTask = GetCollectionAsync<Equipment>("Equipment");
 
-                await Task.WhenAll(timeTask, buildTask, audTask, eqTask);
+                await Task.WhenAll(timesTask, buildsTask, audsTask, eqsTask);
 
-                var times = timeTask.Result.ToDictionary(x => x.Key, x => x.Object);
-                var builds = buildTask.Result.ToDictionary(x => x.Key, x => x.Object);
-                var auds = audTask.Result.ToDictionary(x => x.Key, x => x.Object);
-                var eqs = eqTask.Result.ToDictionary(x => x.Key, x => x.Object);
+                var times = timesTask.Result.ToDictionary(x => x.Id);
+                var builds = buildsTask.Result.ToDictionary(x => x.Id);
+                var auds = audsTask.Result.ToDictionary(x => x.Id);
+                var eqs = eqsTask.Result.ToDictionary(x => x.Id);
 
                 var result = new List<RecordDisplay>();
                 foreach (var item in recordItems)
@@ -221,23 +233,13 @@ namespace Rezervaciya
 
         public async Task<List<Auditorium>> GetAuditoriumsByBuildingAsync(string buildingId)
         {
-            if (_dbClient == null) return new List<Auditorium>();
             try
             {
                 var building = await _dbClient.Child("Buildings").Child(buildingId).OnceSingleAsync<Building>();
                 if (building?.AuditoriumsIds == null) return new List<Auditorium>();
 
-                var auds = new List<Auditorium>();
-                foreach (var id in building.AuditoriumsIds.Keys)
-                {
-                    var aud = await _dbClient.Child("Auditoriums").Child(id).OnceSingleAsync<Auditorium>();
-                    if (aud != null)
-                    {
-                        aud.Id = id;
-                        auds.Add(aud);
-                    }
-                }
-                return auds;
+                var allAuds = await GetCollectionAsync<Auditorium>("Auditoriums");
+                return allAuds.Where(a => building.AuditoriumsIds.ContainsKey(a.Id)).ToList();
             }
             catch (Exception ex)
             {
@@ -248,7 +250,6 @@ namespace Rezervaciya
 
         public async Task<List<Record>> GetRecordsForDateAsync(string date, string buildingId)
         {
-            if (_dbClient == null) return new List<Record>();
             try
             {
                 if (UsersCache.Count == 0)
@@ -273,10 +274,9 @@ namespace Rezervaciya
 
         public async Task<bool> CreateRecordAsync(Record record)
         {
-            if (_dbClient == null) return false;
             try
             {
-                record.UserId = UserUid;
+                record.UserId = _authService.UserUid;
                 record.Status = "Active";
                 await _dbClient.Child("Records").PostAsync(record);
                 return true;
@@ -290,7 +290,6 @@ namespace Rezervaciya
 
         public async Task<bool> DeleteRecordAsync(string recordId)
         {
-            if (_dbClient == null) return false;
             try
             {
                 await _dbClient.Child("Records").Child(recordId).DeleteAsync();
@@ -302,7 +301,5 @@ namespace Rezervaciya
                 return false;
             }
         }
-
-        #endregion
     }
 }
