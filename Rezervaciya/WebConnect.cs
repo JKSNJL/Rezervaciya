@@ -83,7 +83,6 @@ namespace Rezervaciya
                 string virtualEmail = $"{login}@rezervaciya.local";
                 UserCredential userCredential = await _authClient.SignInWithEmailAndPasswordAsync(virtualEmail, password);
                 string idToken = await userCredential.User.GetIdTokenAsync();
-
                 InitDbClient(idToken);
                 return true;
             }
@@ -113,6 +112,19 @@ namespace Rezervaciya
                 LastErrorMessage = "Ошибка загрузки профиля: " + ex.Message;
                 return null;
             }
+        }
+
+        //костыль для админа
+        public Task<bool> IsUserAdminAsync()
+        {
+            string email = CurrentUserEmail; 
+    
+            if (string.IsNullOrEmpty(email))
+                return Task.FromResult(false);
+
+            bool isAdmin = email.StartsWith("admin", StringComparison.OrdinalIgnoreCase);
+
+            return Task.FromResult(isAdmin);
         }
 
         #endregion
