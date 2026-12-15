@@ -28,24 +28,15 @@
         /// </summary>
         private void InitializeComponent()
         {
-            eraseAuthDataBtn = new Button();
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
             nameLabel = new Label();
             panel1 = new Panel();
+            logoutBtn = new Button();
             addRecordBtn = new Button();
             dataGridView1 = new DataGridView();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             SuspendLayout();
-            // 
-            // eraseAuthDataBtn
-            // 
-            eraseAuthDataBtn.Location = new Point(667, 13);
-            eraseAuthDataBtn.Name = "eraseAuthDataBtn";
-            eraseAuthDataBtn.Size = new Size(121, 22);
-            eraseAuthDataBtn.TabIndex = 0;
-            eraseAuthDataBtn.Text = "Выйти из аккаунта";
-            eraseAuthDataBtn.UseVisualStyleBackColor = true;
-            eraseAuthDataBtn.Click += EraseAuthDataBtn_Click;
             // 
             // nameLabel
             // 
@@ -61,23 +52,42 @@
             // panel1
             // 
             panel1.BackColor = Color.DodgerBlue;
+            panel1.Controls.Add(logoutBtn);
             panel1.Controls.Add(addRecordBtn);
             panel1.Controls.Add(nameLabel);
-            panel1.Controls.Add(eraseAuthDataBtn);
             panel1.Dock = DockStyle.Top;
             panel1.Location = new Point(0, 0);
             panel1.Name = "panel1";
             panel1.Size = new Size(800, 46);
             panel1.TabIndex = 3;
             // 
+            // logoutBtn
+            // 
+            logoutBtn.BackColor = Color.DodgerBlue;
+            logoutBtn.FlatStyle = FlatStyle.Flat;
+            logoutBtn.Font = new Font("Segoe UI Semibold", 11.25F, FontStyle.Bold, GraphicsUnit.Point, 204);
+            logoutBtn.ForeColor = Color.White;
+            logoutBtn.Location = new Point(625, 6);
+            logoutBtn.Name = "logoutBtn";
+            logoutBtn.Size = new Size(163, 34);
+            logoutBtn.TabIndex = 4;
+            logoutBtn.Text = "Выйти из аккаунта";
+            logoutBtn.UseVisualStyleBackColor = false;
+            logoutBtn.Click += logoutBtn_Click;
+            // 
             // addRecordBtn
             // 
-            addRecordBtn.Location = new Point(294, 13);
+            addRecordBtn.BackColor = Color.DodgerBlue;
+            addRecordBtn.BackgroundImageLayout = ImageLayout.None;
+            addRecordBtn.FlatStyle = FlatStyle.Flat;
+            addRecordBtn.Font = new Font("Segoe UI", 11.25F, FontStyle.Bold, GraphicsUnit.Point, 204);
+            addRecordBtn.ForeColor = Color.White;
+            addRecordBtn.Location = new Point(293, 8);
             addRecordBtn.Name = "addRecordBtn";
-            addRecordBtn.Size = new Size(183, 23);
+            addRecordBtn.Size = new Size(183, 30);
             addRecordBtn.TabIndex = 3;
-            addRecordBtn.Text = "Забронировать аудиторию";
-            addRecordBtn.UseVisualStyleBackColor = true;
+            addRecordBtn.Text = "Забронировать";
+            addRecordBtn.UseVisualStyleBackColor = false;
             addRecordBtn.Click += addRecordBtn_Click;
             // 
             // dataGridView1
@@ -97,6 +107,7 @@
             ClientSize = new Size(800, 450);
             Controls.Add(dataGridView1);
             Controls.Add(panel1);
+            Icon = (Icon)resources.GetObject("$this.Icon");
             Name = "MainForm";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Резервация СибГУ";
@@ -108,7 +119,7 @@
 
         #endregion
 
-        private Button eraseAuthDataBtn;
+        private Button logoutBtn;
         private Label nameLabel;
         private Panel panel1;
         private DataGridView dataGridView1;

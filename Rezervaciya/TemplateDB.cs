@@ -18,12 +18,28 @@
         public string Date { get; set; }
         public string Status { get; set; }
     }
+
+    public class Request
+    {
+        public string Id { get; set; }
+        public string FromUserId { get; set; }       
+        public string TargetRecordId { get; set; }  
+        public string Date { get; set; }
+        public string BuildingId { get; set; }
+        public string AuditoriumId { get; set; }
+        public string TimeSlotId { get; set; }
+        public string EquipmentId { get; set; }
+        public string Status { get; set; }          
+    }
+
     #endregion
 
     #region ViewModel
     public class RecordDisplay
     {
         public string Id { get; set; }
+        public string UserId { get; set; }    
+        public string UserEmail { get; set; }
         public string Date { get; set; }
         public string Time { get; set; }
         public string Building { get; set; }
@@ -34,9 +50,11 @@
 
         public RecordDisplay() { }
 
-        public RecordDisplay(Record rec, TimeSlot time, Building build, Auditorium aud, Equipment eq)
+        public RecordDisplay(Record rec, TimeSlot time, Building build, Auditorium aud, Equipment eq, string userEmail = "")
         {
             Id = rec.Id;
+            UserId = rec.UserId;
+            UserEmail = userEmail;
             Date = rec.Date;
             Time = time?.TimeRange ?? rec.TimeSlotId;
             Building = build?.Name ?? rec.BuildingId;
@@ -81,5 +99,34 @@
             }
         }
     }
+
+    public class RequestDisplay
+    {
+        public string Id { get; set; }
+        public string FromUserEmail { get; set; }
+        public string Date { get; set; }
+        public string Time { get; set; }
+        public string Building { get; set; }
+        public string Auditorium { get; set; }
+        public string Equipment { get; set; }
+        public string TargetRecordId { get; set; }
+        public Request OriginalRequest { get; set; }
+
+        public RequestDisplay() { }
+
+        public RequestDisplay(Request req, string email, TimeSlot time, Building build, Auditorium aud, Equipment eq)
+        {
+            Id = req.Id;
+            FromUserEmail = email;
+            Date = req.Date;
+            Time = time?.TimeRange ?? req.TimeSlotId;
+            Building = build?.Name ?? req.BuildingId;
+            Auditorium = aud?.Name ?? req.AuditoriumId;
+            Equipment = eq?.Name ?? req.EquipmentId;
+            TargetRecordId = req.TargetRecordId;
+            OriginalRequest = req;
+        }
+    }
+
     #endregion
 }

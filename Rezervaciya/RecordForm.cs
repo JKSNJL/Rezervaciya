@@ -1,6 +1,4 @@
-﻿using static System.Runtime.InteropServices.JavaScript.JSType;
-
-namespace Rezervaciya
+﻿namespace Rezervaciya
 {
     public partial class RecordForm : Form
     {
@@ -130,12 +128,18 @@ namespace Rezervaciya
                 var slot = dataGridView1.Rows[e.RowIndex].DataBoundItem as SlotDisplay;
                 if (slot == null) return;
 
-                e.Value = slot.ButtonText;
+                bool isMyRecord = slot.OriginalRecord?.UserId == _webConnect.Auth.UserUid;
+
+                if (slot.IsFree)
+                    e.Value = "Забронировать";
+                else if (isMyRecord)
+                    e.Value = "Отменить";
+                else
+                    e.Value = "Запросить";
 
                 var cell = dataGridView1.Rows[e.RowIndex].Cells[e.ColumnIndex];
-                cell.Style.BackColor = slot.IsFree ? System.Drawing.Color.Green : System.Drawing.Color.DarkRed;
-                cell.Style.ForeColor = System.Drawing.Color.White;
-                cell.Style.SelectionBackColor = slot.IsFree ? System.Drawing.Color.Green : System.Drawing.Color.DarkRed;
+                cell.Style.BackColor = slot.IsFree ? Color.Green : (isMyRecord ? Color.DarkRed : Color.Orange);
+                cell.Style.ForeColor = Color.White;
             }
         }
 
@@ -148,8 +152,10 @@ namespace Rezervaciya
 
             if (slot.IsFree)
                 await BookSlotAsync(slot);
-            else
+            else if (slot.OriginalRecord.UserId == _webConnect.Auth.UserUid)
                 await CancelBookingAsync(slot);
+            else
+                await RequestBookingAsync(slot);
         }
 
         private async Task BookSlotAsync(SlotDisplay slot)
@@ -212,6 +218,34 @@ namespace Rezervaciya
             {
                 MessageBox.Show("Не удалось отменить заявку. Ошибка: " + _webConnect.Data.LastErrorMessage, "Ошибка");
             }
+        }
+
+        private async Task RequestBookingAsync(SlotDisplay slot)
+        {
+            if (slot.OriginalRecord == null) return;
+
+            var result = MessageBox.Show($"Запросить аудиторию {slot.AudText} на {slot.TimeText}?",
+                "Запрос", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+
+            if (result != DialogResult.Yes) return;
+
+            var request = new Request
+            {
+                TargetRecordId = slot.OriginalRecord.Id,
+                Date = dateTimePicker1.Value.ToString("yyyy-MM-dd"),
+                BuildingId = ((Building)buildingsCB.SelectedItem).Id,
+                AuditoriumId = slot.AuditoriumId,
+                TimeSlotId = slot.TimeSlotId,
+                EquipmentId = equipmentCB.SelectedValue?.ToString() ?? ""
+            };
+
+            bool success = await _webConnect.Data.CreateRequestAsync(request);
+            if (success)
+            {
+                MessageBox.Show("Запрос отправлен администратору!");
+                await RefreshGrid();
+            }
+            else MessageBox.Show(_webConnect.Data.LastErrorMessage);
         }
     }
 }

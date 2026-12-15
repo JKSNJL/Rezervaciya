@@ -73,7 +73,7 @@
             await LoadRecordsGrid();
         }
 
-        private void EraseAuthDataBtn_Click(object sender, EventArgs e)
+        private void logoutBtn_Click(object sender, EventArgs e)
         {
             _webConnect.Auth.Logout();
             this.DialogResult = DialogResult.Retry;
@@ -81,19 +81,19 @@
         }
 
         private async System.Threading.Tasks.Task LoadProfile()
+        {
+            try
             {
-                try
-                {
-                    var profile = await _webConnect.Data.GetUserProfileAsync();
-                    nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
-                        ? $"Привет, {profile.Email.Split('@')[0]}!"
-                        : "Привет, пользователь!";
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Ошибка загрузки профиля: " + ex.Message);
-                }
+                var profile = await _webConnect.Data.GetUserProfileAsync();
+                nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
+                    ? $"Привет, {profile.Email.Split('@')[0]}!"
+                    : "Привет, пользователь!";
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка загрузки профиля: " + ex.Message);
+            }
+        }
 
         private async System.Threading.Tasks.Task LoadRecordsGrid()
         {

@@ -31,6 +31,7 @@ namespace Rezervaciya
             string CurrentUserEmail { get; }
             string UserUid { get; }
             Task<bool> TryAutoLoginAsync();
+            Task<string?> RegisterAsync(string login, string password);
             Task<bool> CheckLoginAndPasswordAsync(string login, string password);
             Task<bool> IsUserAdminAsync();
             Task<string> GetIdTokenAsync();
@@ -43,13 +44,21 @@ namespace Rezervaciya
         string LastErrorMessage { get; }
         Dictionary<string, string> UsersCache { get; }
 
+        Task<bool> SaveUserProfileAsync(string uid, string email);
         Task<UserProfile> GetUserProfileAsync();
         Task<List<T>> GetCollectionAsync<T>(string nodeName) where T : class, new();
         Task<List<RecordDisplay>> GetUserRecordsDisplayAsync();
+        Task<List<RecordDisplay>> GetAllRecordsDisplayAsync();
         Task<List<Auditorium>> GetAuditoriumsByBuildingAsync(string buildingId);
         Task<List<Record>> GetRecordsForDateAsync(string date, string buildingId);
         Task<bool> CreateRecordAsync(Record record);
+        Task<bool> CreateRecordForUserAsync(Record record, string userId);
         Task<bool> DeleteRecordAsync(string recordId);
+        Task<Dictionary<string, string>> GetAllUsersAsync();
+        Task<bool> CreateRequestAsync(Request request);
+        Task<List<RequestDisplay>> GetAllRequestsDisplayAsync();
+        Task<bool> ApproveRequestAsync(RequestDisplay request);
+        Task<bool> RejectRequestAsync(string requestId);
     }
 
     public class AuthService : IAuthService
@@ -69,7 +78,22 @@ namespace Rezervaciya
         }
 
         public string CurrentUserEmail => _authClient.User.Info.Email!;
+
         public string UserUid => _authClient.User.Uid!;
+
+        public async Task<string?> RegisterAsync(string login, string password)
+        {
+            try
+            {
+                string virtualEmail = $"{login}@rezervaciya.local";
+                var userCredential = await _authClient.CreateUserWithEmailAndPasswordAsync(virtualEmail, password, login);
+                return userCredential.User.Uid;
+            }
+            catch (FirebaseAuthException ex)
+            {
+                throw new Exception("Ошибка регистрации: " + ex.Reason);
+            }
+        }
 
         public async Task<string> GetIdTokenAsync()
         {
@@ -135,6 +159,20 @@ namespace Rezervaciya
             {
                 AuthTokenAsyncFactory = () => _authService.GetIdTokenAsync()
             });
+        }
+
+        public async Task<bool> SaveUserProfileAsync(string uid, string email)
+        {
+            try
+            {
+                await _dbClient.Child("Users").Child(uid).PutAsync(new UserProfile { Email = email });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка сохранения профиля: " + ex.Message;
+                return false;
+            }
         }
 
         public async Task<UserProfile> GetUserProfileAsync()
@@ -298,6 +336,186 @@ namespace Rezervaciya
             catch (Exception ex)
             {
                 LastErrorMessage = "Ошибка удаления заявки: " + ex.Message;
+                return false;
+            }
+        }
+
+        public async Task<List<RecordDisplay>> GetAllRecordsDisplayAsync()
+        {
+            try
+            {
+                var recordItems = await _dbClient.Child("Records").OnceAsync<Record>();
+                if (recordItems.Count == 0) return new List<RecordDisplay>();
+
+                var usersTask = _dbClient.Child("Users").OnceAsync<UserProfile>();
+                var timesTask = GetCollectionAsync<TimeSlot>("TimeSlots");
+                var buildsTask = GetCollectionAsync<Building>("Buildings");
+                var audsTask = GetCollectionAsync<Auditorium>("Auditoriums");
+                var eqsTask = GetCollectionAsync<Equipment>("Equipment");
+
+                await Task.WhenAll(timesTask, buildsTask, audsTask, eqsTask);
+
+                var users = usersTask.Result.ToDictionary(x => x.Key, x => x.Object.Email);
+                var times = timesTask.Result.ToDictionary(x => x.Id);
+                var builds = buildsTask.Result.ToDictionary(x => x.Id);
+                var auds = audsTask.Result.ToDictionary(x => x.Id);
+                var eqs = eqsTask.Result.ToDictionary(x => x.Id);
+                
+
+                var result = new List<RecordDisplay>();
+                foreach (var item in recordItems)
+                {
+                    var rec = item.Object;
+                    rec.Id = item.Key;
+
+                    times.TryGetValue(rec.TimeSlotId ?? "", out var time);
+                    builds.TryGetValue(rec.BuildingId ?? "", out var build);
+                    auds.TryGetValue(rec.AuditoriumId ?? "", out var aud);
+                    eqs.TryGetValue(rec.EquipmentId ?? "", out var eq);
+                    users.TryGetValue(rec.UserId ?? "", out var userEmail);
+                    result.Add(new RecordDisplay(rec, time, build, aud, eq, userEmail));
+                }
+
+                return result.Where(r => r.Status == "Active").OrderByDescending(r => r.Date).ToList();
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка загрузки всех заявок: " + ex.Message;
+                return new List<RecordDisplay>();
+            }
+        }
+
+        public async Task<bool> CreateRecordForUserAsync(Record record, string userId)
+        {
+            try
+            {
+                record.UserId = userId;
+                record.Status = "Active";
+                await _dbClient.Child("Records").PostAsync(record);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка создания заявки для пользователя: " + ex.Message;
+                return false;
+            }
+        }
+
+        public async Task<Dictionary<string, string>> GetAllUsersAsync()
+        {
+            try
+            {
+                var users = await _dbClient.Child("Users").OnceAsync<UserProfile>();
+                return users.ToDictionary(u => u.Key, u => u.Object.Email);
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка загрузки пользователей: " + ex.Message;
+                return new Dictionary<string, string>();
+            }
+        }
+
+        public async Task<bool> CreateRequestAsync(Request request)
+        {
+            try
+            {
+                request.FromUserId = _authService.UserUid;
+                request.Status = "Pending";
+                await _dbClient.Child("Requests").PostAsync(request);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка создания запроса: " + ex.Message;
+                return false;
+            }
+        }
+
+        public async Task<List<RequestDisplay>> GetAllRequestsDisplayAsync()
+        {
+            try
+            {
+                var items = await _dbClient.Child("Requests").OnceAsync<Request>();
+                if (items.Count == 0) return new List<RequestDisplay>();
+
+                var usersTask = _dbClient.Child("Users").OnceAsync<UserProfile>();
+                var timesTask = GetCollectionAsync<TimeSlot>("TimeSlots");
+                var buildsTask = GetCollectionAsync<Building>("Buildings");
+                var audsTask = GetCollectionAsync<Auditorium>("Auditoriums");
+                var eqsTask = GetCollectionAsync<Equipment>("Equipment");
+
+                await Task.WhenAll(usersTask, timesTask, buildsTask, audsTask, eqsTask);
+
+                var users = usersTask.Result.ToDictionary(x => x.Key, x => x.Object.Email);
+                var times = timesTask.Result.ToDictionary(x => x.Id);
+                var builds = buildsTask.Result.ToDictionary(x => x.Id);
+                var auds = audsTask.Result.ToDictionary(x => x.Id);
+                var eqs = eqsTask.Result.ToDictionary(x => x.Id);
+
+                var result = new List<RequestDisplay>();
+                foreach (var item in items)
+                {
+                    var req = item.Object;
+                    req.Id = item.Key;
+
+                    users.TryGetValue(req.FromUserId ?? "", out var email);
+                    times.TryGetValue(req.TimeSlotId ?? "", out var time);
+                    builds.TryGetValue(req.BuildingId ?? "", out var build);
+                    auds.TryGetValue(req.AuditoriumId ?? "", out var aud);
+                    eqs.TryGetValue(req.EquipmentId ?? "", out var eq);
+
+                    result.Add(new RequestDisplay(req, email ?? "Неизвестный", time, build, aud, eq));
+                }
+
+                return result.Where(r => r.OriginalRequest.Status == "Pending").OrderByDescending(r => r.Date).ToList();
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка загрузки запросов: " + ex.Message;
+                return new List<RequestDisplay>();
+            }
+        }
+
+        public async Task<bool> ApproveRequestAsync(RequestDisplay request)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(request.TargetRecordId))
+                    await _dbClient.Child("Records").Child(request.TargetRecordId).DeleteAsync();
+
+                var newRecord = new Record
+                {
+                    UserId = request.OriginalRequest.FromUserId,
+                    Date = request.Date,
+                    BuildingId = request.OriginalRequest.BuildingId,
+                    AuditoriumId = request.OriginalRequest.AuditoriumId,
+                    TimeSlotId = request.OriginalRequest.TimeSlotId,
+                    EquipmentId = request.OriginalRequest.EquipmentId,
+                    Status = "Active"
+                };
+                await _dbClient.Child("Records").PostAsync(newRecord);
+
+                await _dbClient.Child("Requests").Child(request.Id).DeleteAsync();
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка одобрения запроса: " + ex.Message;
+                return false;
+            }
+        }
+
+        public async Task<bool> RejectRequestAsync(string requestId)
+        {
+            try
+            {
+                await _dbClient.Child("Requests").Child(requestId).DeleteAsync();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = "Ошибка отклонения запроса: " + ex.Message;
                 return false;
             }
         }

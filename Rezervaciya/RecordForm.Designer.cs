@@ -31,6 +31,7 @@
             // 
             // dateTimePicker1
             // 
+            dateTimePicker1.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             dateTimePicker1.Location = new Point(15, 32);
             dateTimePicker1.Name = "dateTimePicker1";
             dateTimePicker1.Size = new Size(140, 23);
@@ -39,6 +40,7 @@
             // buildingsCB
             // 
             buildingsCB.DropDownStyle = ComboBoxStyle.DropDownList;
+            buildingsCB.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             buildingsCB.FormattingEnabled = true;
             buildingsCB.Location = new Point(161, 32);
             buildingsCB.Name = "buildingsCB";
@@ -48,6 +50,7 @@
             // auditoriumsCB
             // 
             auditoriumsCB.DropDownStyle = ComboBoxStyle.DropDownList;
+            auditoriumsCB.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             auditoriumsCB.FormattingEnabled = true;
             auditoriumsCB.Location = new Point(307, 32);
             auditoriumsCB.Name = "auditoriumsCB";
@@ -57,27 +60,30 @@
             // label2
             // 
             label2.AutoSize = true;
+            label2.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             label2.Location = new Point(15, 14);
             label2.Name = "label2";
-            label2.Size = new Size(32, 15);
+            label2.Size = new Size(33, 15);
             label2.TabIndex = 5;
             label2.Text = "Дата";
             // 
             // label3
             // 
             label3.AutoSize = true;
+            label3.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             label3.Location = new Point(161, 14);
             label3.Name = "label3";
-            label3.Size = new Size(47, 15);
+            label3.Size = new Size(48, 15);
             label3.TabIndex = 6;
             label3.Text = "Корпус";
             // 
             // label4
             // 
             label4.AutoSize = true;
+            label4.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             label4.Location = new Point(307, 14);
             label4.Name = "label4";
-            label4.Size = new Size(52, 15);
+            label4.Size = new Size(55, 15);
             label4.TabIndex = 7;
             label4.Text = "Кабинет";
             // 
@@ -92,6 +98,7 @@
             // equipmentCB
             // 
             equipmentCB.DropDownStyle = ComboBoxStyle.DropDownList;
+            equipmentCB.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             equipmentCB.FormattingEnabled = true;
             equipmentCB.Location = new Point(453, 32);
             equipmentCB.Name = "equipmentCB";
@@ -101,9 +108,10 @@
             // label5
             // 
             label5.AutoSize = true;
+            label5.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             label5.Location = new Point(453, 14);
             label5.Name = "label5";
-            label5.Size = new Size(88, 15);
+            label5.Size = new Size(91, 15);
             label5.TabIndex = 10;
             label5.Text = "Оборудование";
             // 
@@ -122,6 +130,7 @@
             Controls.Add(buildingsCB);
             Controls.Add(dateTimePicker1);
             Name = "RecordForm";
+            StartPosition = FormStartPosition.CenterScreen;
             Text = "Поиск аудитории";
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();
             ResumeLayout(false);
