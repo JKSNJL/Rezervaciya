@@ -73,7 +73,7 @@
             logoutBtn.TabIndex = 4;
             logoutBtn.Text = "Выйти из аккаунта";
             logoutBtn.UseVisualStyleBackColor = false;
-            logoutBtn.Click += logoutBtn_Click;
+            logoutBtn.Click += LogoutBtn_Click;
             // 
             // addRecordBtn
             // 
@@ -88,7 +88,7 @@
             addRecordBtn.TabIndex = 3;
             addRecordBtn.Text = "Забронировать";
             addRecordBtn.UseVisualStyleBackColor = false;
-            addRecordBtn.Click += addRecordBtn_Click;
+            addRecordBtn.Click += AddRecordBtn_Click;
             // 
             // dataGridView1
             // 

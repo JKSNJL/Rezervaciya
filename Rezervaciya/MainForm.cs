@@ -2,12 +2,15 @@
 {
     public partial class MainForm : Form
     {
-        private readonly WebConnect _webConnect;
+        private readonly IDataService _dataService;
+        private readonly IAuthService _authService;
 
-        public MainForm(WebConnect webConnect)
+        public MainForm(IDataService dataService, IAuthService authService)
         {
             InitializeComponent();
-            _webConnect = webConnect!;
+            _dataService = dataService;
+            _authService = authService;
+
             this.Load += MainForm_Load!;
             dataGridView1.CellContentClick += DataGridView1_CellContentClick!;
         }
@@ -16,6 +19,36 @@
         {
             await LoadProfile();
             await LoadRecordsGrid();
+        }
+
+        private async Task LoadProfile()
+        {
+            try
+            {
+                var profile = await _dataService.GetUserProfileAsync();
+                nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
+                    ? $"Привет, {profile.Email.Split('@')[0]}!" : "Привет, пользователь!";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка загрузки профиля: " + ex.Message);
+            }
+        }
+
+        private async Task LoadRecordsGrid()
+        {
+            try
+            {
+                dataGridView1.DataSource = null;
+                var records = await _dataService.GetUserRecordsDisplayAsync();
+
+                SetupGridForButtons();
+                dataGridView1.DataSource = records;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка загрузки заявок: " + ex.Message);
+            }
         }
 
         private void SetupGridForButtons()
@@ -50,65 +83,35 @@
             var result = MessageBox.Show($"Вы уверены, что хотите удалить заявку на {record.Date}?",
                 "Удаление заявки", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
-            if (result == DialogResult.Yes)
+            if (result != DialogResult.Yes) return;
+
+            bool success = await _dataService.DeleteRecordAsync(record.Id);
+            if (success)
             {
-                bool success = await _webConnect.Data.DeleteRecordAsync(record.Id);
-                if (success)
-                {
-                    MessageBox.Show("Заявка удалена.");
-                    await LoadRecordsGrid();
-                }
-                else
-                {
-                    MessageBox.Show(_webConnect.Data.LastErrorMessage, "Ошибка");
-                }
+                MessageBox.Show("Заявка удалена.");
+                await LoadRecordsGrid();
+            }
+            else
+            {
+                MessageBox.Show(_dataService.LastErrorMessage, "Ошибка");
             }
         }
 
-        private async void addRecordBtn_Click(object sender, EventArgs e)
+        private async void AddRecordBtn_Click(object sender, EventArgs e)
         {
-            using (var recordForm = new RecordForm(_webConnect))
+            using (var recordForm = new RecordForm(_dataService, _authService))
+            {
                 recordForm.ShowDialog(this);
+            }
 
             await LoadRecordsGrid();
         }
 
-        private void logoutBtn_Click(object sender, EventArgs e)
+        private void LogoutBtn_Click(object sender, EventArgs e)
         {
-            _webConnect.Auth.Logout();
+            _authService.Logout();
             this.DialogResult = DialogResult.Retry;
             this.Close();
-        }
-
-        private async System.Threading.Tasks.Task LoadProfile()
-        {
-            try
-            {
-                var profile = await _webConnect.Data.GetUserProfileAsync();
-                nameLabel.Text = profile != null && !string.IsNullOrEmpty(profile.Email)
-                    ? $"Привет, {profile.Email.Split('@')[0]}!"
-                    : "Привет, пользователь!";
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Ошибка загрузки профиля: " + ex.Message);
-            }
-        }
-
-        private async System.Threading.Tasks.Task LoadRecordsGrid()
-        {
-            try
-            {
-                dataGridView1.DataSource = null;
-                var records = await _webConnect.Data.GetUserRecordsDisplayAsync();
-
-                SetupGridForButtons();
-                dataGridView1.DataSource = records;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Ошибка загрузки заявок: " + ex.Message);
-            }
         }
     }
 }

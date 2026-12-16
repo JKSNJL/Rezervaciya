@@ -2,7 +2,8 @@
 {
     public partial class RecordForm : Form
     {
-        private readonly WebConnect _webConnect;
+        private readonly IDataService _dataService;
+        private readonly IAuthService _authService;
 
         private List<Building> _buildings;
         private List<Auditorium> _currentAuditoriums;
@@ -10,12 +11,13 @@
         private List<Record> _existingRecords;
         private List<Equipment> _equipments;
 
-        public RecordForm(WebConnect webConnect)
+        public RecordForm(IDataService dataService, IAuthService authService)
         {
             InitializeComponent();
-            _webConnect = webConnect!;
+            _dataService = dataService;
+            _authService = authService;
 
-            this.Load += RecordForm_Load;
+            this.Load += RecordForm_Load!;
 
             buildingsCB.SelectedIndexChanged += BuildingsCB_SelectedIndexChanged!;
             auditoriumsCB.SelectedIndexChanged += AuditoriumsCB_SelectedIndexChanged!;
@@ -27,9 +29,9 @@
 
         private async void RecordForm_Load(object sender, EventArgs e)
         {
-            _timeSlots = await _webConnect.Data.GetCollectionAsync<TimeSlot>("TimeSlots");
-            _buildings = await _webConnect.Data.GetCollectionAsync<Building>("Buildings");
-            _equipments = await _webConnect.Data.GetCollectionAsync<Equipment>("Equipment");
+            _timeSlots = await _dataService.GetCollectionAsync<TimeSlot>("TimeSlots");
+            _buildings = await _dataService.GetCollectionAsync<Building>("Buildings");
+            _equipments = await _dataService.GetCollectionAsync<Equipment>("Equipment");
 
             buildingsCB.DataSource = _buildings;
             buildingsCB.DisplayMember = "Name";
@@ -50,7 +52,6 @@
 
             dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "TimeText", HeaderText = "Время", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
             dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "AudText", HeaderText = "Аудитория", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-
             dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "StatusText", HeaderText = "Статус", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
 
             dataGridView1.Columns.Add(new DataGridViewButtonColumn
@@ -72,7 +73,7 @@
 
         private async Task LoadAuditoriumsAsync(string buildingId)
         {
-            _currentAuditoriums = await _webConnect.Data.GetAuditoriumsByBuildingAsync(buildingId);
+            _currentAuditoriums = await _dataService.GetAuditoriumsByBuildingAsync(buildingId);
             auditoriumsCB.DataSource = _currentAuditoriums;
             auditoriumsCB.DisplayMember = "Name";
             auditoriumsCB.ValueMember = "Id";
@@ -89,7 +90,7 @@
             string buildingId = ((Building)buildingsCB.SelectedItem).Id;
             var selectedAud = (Auditorium)auditoriumsCB.SelectedItem;
 
-            _existingRecords = await _webConnect.Data.GetRecordsForDateAsync(selectedDate, buildingId);
+            _existingRecords = await _dataService.GetRecordsForDateAsync(selectedDate, buildingId);
 
             var displayList = new List<SlotDisplay>();
 
@@ -98,9 +99,9 @@
                 var existing = _existingRecords.FirstOrDefault(r => r.AuditoriumId == selectedAud.Id && r.TimeSlotId == time.Id);
 
                 string email = "";
-                if (existing != null && _webConnect.Data.UsersCache.ContainsKey(existing.UserId))
+                if (existing != null && _dataService.UsersCache.ContainsKey(existing.UserId))
                 {
-                    email = _webConnect.Data.UsersCache[existing.UserId];
+                    email = _dataService.UsersCache[existing.UserId];
                 }
 
                 displayList.Add(new SlotDisplay(time, selectedAud, existing, email));
@@ -128,7 +129,7 @@
                 var slot = dataGridView1.Rows[e.RowIndex].DataBoundItem as SlotDisplay;
                 if (slot == null) return;
 
-                bool isMyRecord = slot.OriginalRecord?.UserId == _webConnect.Auth.UserUid;
+                bool isMyRecord = slot.OriginalRecord?.UserId == _authService.UserUid;
 
                 if (slot.IsFree)
                     e.Value = "Забронировать";
@@ -138,8 +139,9 @@
                     e.Value = "Запросить";
 
                 var cell = dataGridView1.Rows[e.RowIndex].Cells[e.ColumnIndex];
-                cell.Style.BackColor = slot.IsFree ? Color.Green : (isMyRecord ? Color.DarkRed : Color.Orange);
-                cell.Style.ForeColor = Color.White;
+                cell.Style.BackColor = slot.IsFree ? System.Drawing.Color.Green : (isMyRecord ? System.Drawing.Color.DarkRed : System.Drawing.Color.Orange);
+                cell.Style.ForeColor = System.Drawing.Color.White;
+                cell.Style.SelectionBackColor = slot.IsFree ? System.Drawing.Color.Green : (isMyRecord ? System.Drawing.Color.DarkRed : System.Drawing.Color.Orange);
             }
         }
 
@@ -152,7 +154,7 @@
 
             if (slot.IsFree)
                 await BookSlotAsync(slot);
-            else if (slot.OriginalRecord.UserId == _webConnect.Auth.UserUid)
+            else if (slot.OriginalRecord.UserId == _authService.UserUid)
                 await CancelBookingAsync(slot);
             else
                 await RequestBookingAsync(slot);
@@ -175,7 +177,7 @@
                 EquipmentId = equipmentCB.SelectedValue?.ToString() ?? ""
             };
 
-            bool success = await _webConnect.Data.CreateRecordAsync(newRecord);
+            bool success = await _dataService.CreateRecordAsync(newRecord);
 
             if (success)
             {
@@ -184,7 +186,7 @@
             }
             else
             {
-                MessageBox.Show(_webConnect.Data.LastErrorMessage, "Ошибка");
+                MessageBox.Show(_dataService.LastErrorMessage, "Ошибка");
             }
         }
 
@@ -196,7 +198,7 @@
                 return;
             }
 
-            if (slot.OriginalRecord.UserId != _webConnect.Auth.UserUid)
+            if (slot.OriginalRecord.UserId != _authService.UserUid)
             {
                 MessageBox.Show("Вы можете отменять только свои заявки!", "Доступ запрещен", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -207,7 +209,7 @@
 
             if (result != DialogResult.Yes) return;
 
-            bool success = await _webConnect.Data.DeleteRecordAsync(slot.OriginalRecord.Id);
+            bool success = await _dataService.DeleteRecordAsync(slot.OriginalRecord.Id);
 
             if (success)
             {
@@ -216,7 +218,7 @@
             }
             else
             {
-                MessageBox.Show("Не удалось отменить заявку. Ошибка: " + _webConnect.Data.LastErrorMessage, "Ошибка");
+                MessageBox.Show("Не удалось отменить заявку. Ошибка: " + _dataService.LastErrorMessage, "Ошибка");
             }
         }
 
@@ -239,13 +241,16 @@
                 EquipmentId = equipmentCB.SelectedValue?.ToString() ?? ""
             };
 
-            bool success = await _webConnect.Data.CreateRequestAsync(request);
+            bool success = await _dataService.CreateRequestAsync(request);
             if (success)
             {
                 MessageBox.Show("Запрос отправлен администратору!");
                 await RefreshGrid();
             }
-            else MessageBox.Show(_webConnect.Data.LastErrorMessage);
+            else
+            {
+                MessageBox.Show(_dataService.LastErrorMessage);
+            }
         }
     }
 }

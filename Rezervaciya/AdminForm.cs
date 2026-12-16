@@ -1,81 +1,130 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows.Forms;
-
-namespace Rezervaciya
+﻿namespace Rezervaciya
 {
     public partial class AdminForm : Form
     {
-        private readonly WebConnect _webConnect;
-        private List<Building> _buildings;
-        private List<Auditorium> _currentAuditoriums;
-        private List<TimeSlot> _timeSlots;
-        private List<Equipment> _equipments;
-        private Dictionary<string, string> _users;
+        private readonly IAdminService _adminService;
+        private readonly IAuthService _authService;
 
-        public AdminForm(WebConnect webConnect)
+        private AdminReferences _refs;
+        private List<RecordDisplay> _allRecords;
+        private RecordFilter _currentFilter = new RecordFilter();
+
+        public AdminForm(IAdminService adminService, IAuthService authService)
         {
             InitializeComponent();
-            _webConnect = webConnect!;
+            _adminService = adminService;
+            _authService = authService;
 
             this.Load += AdminForm_Load;
 
-            buildingCB.SelectedIndexChanged += BuildingCB_SelectedIndexChanged;
+            filterBuildingCB.SelectedIndexChanged += FilterBuildingCB_SelectedIndexChanged;
+            filterAuditoriumCB.SelectedIndexChanged += Filter_Changed;
+            filterTimeSlotCB.SelectedIndexChanged += Filter_Changed;
+            filterEquipmentCB.SelectedIndexChanged += Filter_Changed;
+            filterUserCB.SelectedIndexChanged += Filter_Changed;
+            filterDatePicker.ValueChanged += Filter_Changed;
+
             dataGridView1.CellContentClick += DataGridView1_CellContentClick;
-            addRecordBtn.Click += AddRecordBtn_Click;
+            requestsGrid.CellContentClick += RequestsGrid_CellContentClick;
             logoutBtn.Click += LogoutBtn_Click;
+            btnRegister.Click += BtnRegister_Click;
         }
 
         private async void AdminForm_Load(object sender, EventArgs e)
         {
-            await LoadReferences();
+            _refs = await _adminService.GetReferencesAsync();
             SetupGridColumns();
+            SetupRequestsGrid();
+            FillComboBoxes();
             await LoadRecords();
-            requestsGrid.CellContentClick += RequestsGrid_CellContentClick;
             await LoadRequests();
         }
 
-        private async Task LoadReferences()
+        private void FillComboBoxes()
         {
-            _timeSlots = await _webConnect.Data.GetCollectionAsync<TimeSlot>("TimeSlots");
-            _buildings = await _webConnect.Data.GetCollectionAsync<Building>("Buildings");
-            _equipments = await _webConnect.Data.GetCollectionAsync<Equipment>("Equipment");
-            _users = await _webConnect.Data.GetAllUsersAsync();
+            var buildingsFilter = new List<Building> { new Building { Id = "", Name = "Все корпуса" } };
+            buildingsFilter.AddRange(_refs.Buildings);
+            filterBuildingCB.DataSource = buildingsFilter;
+            filterBuildingCB.DisplayMember = "Name";
+            filterBuildingCB.ValueMember = "Id";
 
-            buildingCB.DataSource = _buildings;
-            buildingCB.DisplayMember = "Name";
-            buildingCB.ValueMember = "Id";
+            var usersFilter = new Dictionary<string, string> { { "", "Все пользователи" } };
+            foreach (var u in _refs.Users) usersFilter[u.Key] = u.Value;
+            filterUserCB.DataSource = usersFilter.ToList();
+            filterUserCB.DisplayMember = "Value";
+            filterUserCB.ValueMember = "Key";
 
-            timeSlotCB.DataSource = _timeSlots;
-            timeSlotCB.DisplayMember = "TimeRange";
-            timeSlotCB.ValueMember = "Id";
+            var timesFilter = new List<TimeSlot> { new TimeSlot { Id = "", TimeRange = "Все время" } };
+            timesFilter.AddRange(_refs.TimeSlots);
+            filterTimeSlotCB.DataSource = timesFilter;
+            filterTimeSlotCB.DisplayMember = "TimeRange";
+            filterTimeSlotCB.ValueMember = "Id";
 
-            equipmentCB.DataSource = _equipments;
-            equipmentCB.DisplayMember = "Name";
-            equipmentCB.ValueMember = "Id";
+            var eqFilter = new List<Equipment> { new Equipment { Id = "", Name = "Все оборудование" } };
+            eqFilter.AddRange(_refs.Equipments);
+            filterEquipmentCB.DataSource = eqFilter;
+            filterEquipmentCB.DisplayMember = "Name";
+            filterEquipmentCB.ValueMember = "Id";
 
-            userCB.DataSource = _users.ToList();
-            userCB.DisplayMember = "Value";
-            userCB.ValueMember = "Key";
+            FillAuditoriumsFilter("");
         }
 
-        private async void BuildingCB_SelectedIndexChanged(object sender, EventArgs e)
+        private void FillAuditoriumsFilter(string buildingId)
         {
-            if (buildingCB.SelectedItem is Building selected)
+            var auds = new List<Auditorium> { new Auditorium { Id = "", Name = "Все аудитории" } };
+            var source = _refs.Auditoriums;
+
+            if (!string.IsNullOrEmpty(buildingId))
             {
-                _currentAuditoriums = await _webConnect.Data.GetAuditoriumsByBuildingAsync(selected.Id);
-                auditoriumCB.DataSource = _currentAuditoriums;
-                auditoriumCB.DisplayMember = "Name";
-                auditoriumCB.ValueMember = "Id";
+                var building = _refs.Buildings.FirstOrDefault(b => b.Id == buildingId);
+                if (building?.AuditoriumsIds != null)
+                    source = source.Where(a => building.AuditoriumsIds.ContainsKey(a.Id)).ToList();
             }
+
+            auds.AddRange(source);
+            filterAuditoriumCB.DataSource = auds;
+            filterAuditoriumCB.DisplayMember = "Name";
+            filterAuditoriumCB.ValueMember = "Id";
         }
+
+        private async void FilterBuildingCB_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            string buildingId = filterBuildingCB.SelectedValue?.ToString() ?? "";
+            FillAuditoriumsFilter(buildingId);
+            await ApplyFilters();
+        }
+
+        private async void Filter_Changed(object sender, EventArgs e) => await ApplyFilters();
 
         private async Task LoadRecords()
         {
-            var records = await _webConnect.Data.GetAllRecordsDisplayAsync();
-            dataGridView1.DataSource = records;
+            _allRecords = await _adminService.GetFilteredRecordsAsync(new RecordFilter());
+            dataGridView1.DataSource = _allRecords;
+        }
+
+        private async Task ApplyFilters()
+        {
+            _currentFilter = new RecordFilter
+            {
+                BuildingName = GetName(_refs.Buildings, filterBuildingCB, b => b.Id, b => b.Name),
+                AuditoriumName = GetName(_refs.Auditoriums, filterAuditoriumCB, a => a.Id, a => a.Name),
+                TimeRange = GetName(_refs.TimeSlots, filterTimeSlotCB, t => t.Id, t => t.TimeRange),
+                EquipmentName = GetName(_refs.Equipments, filterEquipmentCB, e => e.Id, e => e.Name),
+                UserId = filterUserCB.SelectedValue?.ToString() ?? "",
+                Date = filterDatePicker.Checked ? filterDatePicker.Value.ToString("yyyy-MM-dd") : null
+            };
+
+            var filtered = await _adminService.GetFilteredRecordsAsync(_currentFilter);
+            dataGridView1.DataSource = filtered;
+        }
+
+        private static string GetName<T>(IEnumerable<T> source, ComboBox combo, Func<T, string> idSelector, Func<T, string> nameSelector)
+        {
+            string id = combo.SelectedValue?.ToString() ?? "";
+            if (string.IsNullOrEmpty(id)) return null;
+
+            var item = source.FirstOrDefault(x => idSelector(x) == id);
+            return item != null ? nameSelector(item) : null;
         }
 
         private void SetupGridColumns()
@@ -89,7 +138,6 @@ namespace Rezervaciya
             dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Building", HeaderText = "Корпус", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
             dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Auditorium", HeaderText = "Аудитория", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
             dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Equipment", HeaderText = "Оборудование", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-
             dataGridView1.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "UserEmail", HeaderText = "Пользователь", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
 
             dataGridView1.Columns.Add(new DataGridViewButtonColumn
@@ -115,7 +163,7 @@ namespace Rezervaciya
 
             if (result != DialogResult.Yes) return;
 
-            bool success = await _webConnect.Data.DeleteRecordAsync(record.Id);
+            bool success = await _adminService.DeleteRecordAsync(record.Id);
             if (success)
             {
                 MessageBox.Show("Заявка удалена.");
@@ -123,49 +171,14 @@ namespace Rezervaciya
             }
             else
             {
-                MessageBox.Show(_webConnect.Data.LastErrorMessage);
-            }
-        }
-
-        private async void AddRecordBtn_Click(object sender, EventArgs e)
-        {
-            if (userCB.SelectedValue == null || buildingCB.SelectedValue == null ||
-                auditoriumCB.SelectedValue == null || timeSlotCB.SelectedValue == null)
-            {
-                MessageBox.Show("Заполните все поля.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            string selectedUserId = userCB.SelectedValue.ToString();
-            string selectedUserEmail = userCB.Text;
-
-            var newRecord = new Record
-            {
-                Date = dateTimePicker1.Value.ToString("yyyy-MM-dd"),
-                BuildingId = buildingCB.SelectedValue.ToString(),
-                AuditoriumId = auditoriumCB.SelectedValue.ToString(),
-                TimeSlotId = timeSlotCB.SelectedValue.ToString(),
-                EquipmentId = equipmentCB.SelectedValue?.ToString() ?? ""
-            };
-
-            bool success = await _webConnect.Data.CreateRecordForUserAsync(newRecord, selectedUserId);
-
-            if (success)
-            {
-                MessageBox.Show($"Заявка успешно создана для пользователя {selectedUserEmail}!");
-                await LoadRecords();
-            }
-            else
-            {
-                MessageBox.Show(_webConnect.Data.LastErrorMessage, "Ошибка");
+                MessageBox.Show(_adminService.LastErrorMessage);
             }
         }
 
         private async Task LoadRequests()
         {
-            var requests = await _webConnect.Data.GetAllRequestsDisplayAsync();
+            var requests = await _adminService.GetAllRequestsAsync();
             requestsGrid.DataSource = requests;
-            SetupRequestsGrid();
         }
 
         private void SetupRequestsGrid()
@@ -213,38 +226,38 @@ namespace Rezervaciya
                 var result = MessageBox.Show($"Одобрить запрос от {request.FromUserEmail}?", "Одобрение", MessageBoxButtons.YesNo);
                 if (result != DialogResult.Yes) return;
 
-                bool success = await _webConnect.Data.ApproveRequestAsync(request);
+                bool success = await _adminService.ApproveRequestAsync(request);
                 if (success)
                 {
                     MessageBox.Show("Запрос одобрен! Заявка переоформлена.");
                     await LoadRequests();
                     await LoadRecords();
                 }
-                else MessageBox.Show(_webConnect.Data.LastErrorMessage);
+                else MessageBox.Show(_adminService.LastErrorMessage);
             }
             else if (colName == "RejectButton")
             {
                 var result = MessageBox.Show($"Отклонить запрос от {request.FromUserEmail}?", "Отклонение", MessageBoxButtons.YesNo);
                 if (result != DialogResult.Yes) return;
 
-                bool success = await _webConnect.Data.RejectRequestAsync(request.Id);
+                bool success = await _adminService.RejectRequestAsync(request.Id);
                 if (success)
                 {
                     MessageBox.Show("Запрос отклонен.");
                     await LoadRequests();
                 }
-                else MessageBox.Show(_webConnect.Data.LastErrorMessage);
+                else MessageBox.Show(_adminService.LastErrorMessage);
             }
         }
 
         private void LogoutBtn_Click(object sender, EventArgs e)
         {
-            _webConnect.Auth.Logout();
+            _authService.Logout();
             this.DialogResult = DialogResult.Retry;
             this.Close();
         }
 
-        private async void btnRegister_Click(object sender, EventArgs e)
+        private async void BtnRegister_Click(object sender, EventArgs e)
         {
             string login = txtLogin.Text.Trim();
             string password = txtPassword.Text;
@@ -263,27 +276,19 @@ namespace Rezervaciya
 
             try
             {
-                string uid = await _webConnect.Auth.RegisterAsync(login, password);
-                if (string.IsNullOrEmpty(uid))
-                {
-                    MessageBox.Show("Не удалось создать аккаунт.");
-                    return;
-                }
-
-                string email = $"{login}@rezervaciya.local";
-                bool saved = await _webConnect.Data.SaveUserProfileAsync(uid, email);
-
-                if (saved)
+                bool success = await _adminService.RegisterUserAsync(login, password);
+                if (success)
                 {
                     MessageBox.Show($"Пользователь {login} успешно зарегистрирован!");
                     txtLogin.Clear();
                     txtPassword.Clear();
 
-                    await LoadReferences();
+                    _refs = await _adminService.GetReferencesAsync();
+                    FillComboBoxes();
                 }
                 else
                 {
-                    MessageBox.Show("Аккаунт создан, но не удалось сохранить профиль: " + _webConnect.Data.LastErrorMessage);
+                    MessageBox.Show("Не удалось зарегистрировать пользователя: " + _adminService.LastErrorMessage);
                 }
             }
             catch (Exception ex)

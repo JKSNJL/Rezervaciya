@@ -17,12 +17,13 @@ namespace Rezervaciya
     {
         public IAuthService Auth { get; }
         public IDataService Data { get; }
+        public IAdminService Admin { get; }
 
         public WebConnect(FirebaseSettings settings)
         {
             Auth = new AuthService(settings);
-
             Data = new DataService(settings, Auth);
+            Admin = new AdminService(Data, Auth);
         }
     }
 
@@ -59,6 +60,18 @@ namespace Rezervaciya
         Task<List<RequestDisplay>> GetAllRequestsDisplayAsync();
         Task<bool> ApproveRequestAsync(RequestDisplay request);
         Task<bool> RejectRequestAsync(string requestId);
+    }
+
+    public interface IAdminService
+    {
+        Task<AdminReferences> GetReferencesAsync();
+        Task<List<RecordDisplay>> GetFilteredRecordsAsync(RecordFilter filter);
+        Task<List<RequestDisplay>> GetAllRequestsAsync();
+        Task<bool> ApproveRequestAsync(RequestDisplay request);
+        Task<bool> RejectRequestAsync(string requestId);
+        Task<bool> DeleteRecordAsync(string recordId);
+        Task<bool> RegisterUserAsync(string login, string password);
+        string LastErrorMessage { get; }
     }
 
     public class AuthService : IAuthService
@@ -518,6 +531,98 @@ namespace Rezervaciya
                 LastErrorMessage = "Ошибка отклонения запроса: " + ex.Message;
                 return false;
             }
+        }
+    }
+
+    public class AdminReferences
+    {
+        public List<Building> Buildings { get; set; }
+        public List<Auditorium> Auditoriums { get; set; }
+        public List<TimeSlot> TimeSlots { get; set; }
+        public List<Equipment> Equipments { get; set; }
+        public Dictionary<string, string> Users { get; set; }
+    }
+
+    public class RecordFilter
+    {
+        public string BuildingName { get; set; }
+        public string AuditoriumName { get; set; }
+        public string TimeRange { get; set; }
+        public string EquipmentName { get; set; }
+        public string UserId { get; set; }
+        public string Date { get; set; }
+
+        public bool IsEmpty => string.IsNullOrEmpty(BuildingName) && string.IsNullOrEmpty(AuditoriumName) &&
+                               string.IsNullOrEmpty(TimeRange) && string.IsNullOrEmpty(EquipmentName) &&
+                               string.IsNullOrEmpty(UserId) && string.IsNullOrEmpty(Date);
+
+        public IEnumerable<RecordDisplay> Apply(IEnumerable<RecordDisplay> records)
+        {
+            if (IsEmpty) return records;
+            var result = records;
+            if (!string.IsNullOrEmpty(BuildingName)) result = result.Where(r => r.Building == BuildingName);
+            if (!string.IsNullOrEmpty(AuditoriumName)) result = result.Where(r => r.Auditorium == AuditoriumName);
+            if (!string.IsNullOrEmpty(TimeRange)) result = result.Where(r => r.Time == TimeRange);
+            if (!string.IsNullOrEmpty(EquipmentName)) result = result.Where(r => r.Equipment == EquipmentName);
+            if (!string.IsNullOrEmpty(UserId)) result = result.Where(r => r.UserId == UserId);
+            if (!string.IsNullOrEmpty(Date)) result = result.Where(r => r.Date == Date);
+            return result;
+        }
+    }
+
+    public class AdminService : IAdminService
+    {
+        private readonly IDataService _dataService;
+        private readonly IAuthService _authService;
+
+        public string LastErrorMessage => _dataService.LastErrorMessage;
+
+        public AdminService(IDataService dataService, IAuthService authService)
+        {
+            _dataService = dataService;
+            _authService = authService;
+        }
+
+        public async Task<AdminReferences> GetReferencesAsync()
+        {
+            var buildsTask = _dataService.GetCollectionAsync<Building>("Buildings");
+            var audsTask = _dataService.GetCollectionAsync<Auditorium>("Auditoriums");
+            var timesTask = _dataService.GetCollectionAsync<TimeSlot>("TimeSlots");
+            var eqsTask = _dataService.GetCollectionAsync<Equipment>("Equipment");
+            var usersTask = _dataService.GetAllUsersAsync();
+
+            await Task.WhenAll(buildsTask, audsTask, timesTask, eqsTask, usersTask);
+
+            return new AdminReferences
+            {
+                Buildings = buildsTask.Result,
+                Auditoriums = audsTask.Result,
+                TimeSlots = timesTask.Result,
+                Equipments = eqsTask.Result,
+                Users = usersTask.Result
+            };
+        }
+
+        public async Task<List<RecordDisplay>> GetFilteredRecordsAsync(RecordFilter filter)
+        {
+            var all = await _dataService.GetAllRecordsDisplayAsync();
+            return filter.Apply(all).ToList();
+        }
+
+        public Task<List<RequestDisplay>> GetAllRequestsAsync() => _dataService.GetAllRequestsDisplayAsync();
+
+        public Task<bool> ApproveRequestAsync(RequestDisplay request) => _dataService.ApproveRequestAsync(request);
+
+        public Task<bool> RejectRequestAsync(string requestId) => _dataService.RejectRequestAsync(requestId);
+
+        public Task<bool> DeleteRecordAsync(string recordId) => _dataService.DeleteRecordAsync(recordId);
+
+        public async Task<bool> RegisterUserAsync(string login, string password)
+        {
+            string uid = await _authService.RegisterAsync(login, password);
+            if (string.IsNullOrEmpty(uid)) return false;
+            string email = $"{login}@rezervaciya.local";
+            return await _dataService.SaveUserProfileAsync(uid, email);
         }
     }
 }

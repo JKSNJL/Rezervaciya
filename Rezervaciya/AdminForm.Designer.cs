@@ -31,13 +31,12 @@
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(AdminForm));
             logoutBtn = new Button();
             dataGridView1 = new DataGridView();
-            buildingCB = new ComboBox();
-            auditoriumCB = new ComboBox();
-            timeSlotCB = new ComboBox();
-            equipmentCB = new ComboBox();
-            userCB = new ComboBox();
-            dateTimePicker1 = new DateTimePicker();
-            addRecordBtn = new Button();
+            filterBuildingCB = new ComboBox();
+            filterAuditoriumCB = new ComboBox();
+            filterTimeSlotCB = new ComboBox();
+            filterEquipmentCB = new ComboBox();
+            filterUserCB = new ComboBox();
+            filterDatePicker = new DateTimePicker();
             tabControl1 = new TabControl();
             tabPage1 = new TabPage();
             tabPage2 = new TabPage();
@@ -81,66 +80,59 @@
             // 
             dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dataGridView1.Dock = DockStyle.Bottom;
-            dataGridView1.Location = new Point(3, 84);
+            dataGridView1.Location = new Point(3, 65);
             dataGridView1.Name = "dataGridView1";
-            dataGridView1.Size = new Size(786, 290);
+            dataGridView1.Size = new Size(786, 309);
             dataGridView1.TabIndex = 1;
             // 
-            // buildingCB
+            // filterBuildingCB
             // 
-            buildingCB.FormattingEnabled = true;
-            buildingCB.Location = new Point(397, 53);
-            buildingCB.Name = "buildingCB";
-            buildingCB.Size = new Size(121, 25);
-            buildingCB.TabIndex = 2;
+            filterBuildingCB.FormattingEnabled = true;
+            filterBuildingCB.Location = new Point(285, 21);
+            filterBuildingCB.Name = "filterBuildingCB";
+            filterBuildingCB.Size = new Size(121, 25);
+            filterBuildingCB.TabIndex = 2;
             // 
-            // auditoriumCB
+            // filterAuditoriumCB
             // 
-            auditoriumCB.FormattingEnabled = true;
-            auditoriumCB.Location = new Point(144, 53);
-            auditoriumCB.Name = "auditoriumCB";
-            auditoriumCB.Size = new Size(121, 25);
-            auditoriumCB.TabIndex = 3;
+            filterAuditoriumCB.FormattingEnabled = true;
+            filterAuditoriumCB.Location = new Point(411, 21);
+            filterAuditoriumCB.Name = "filterAuditoriumCB";
+            filterAuditoriumCB.Size = new Size(121, 25);
+            filterAuditoriumCB.TabIndex = 3;
             // 
-            // timeSlotCB
+            // filterTimeSlotCB
             // 
-            timeSlotCB.FormattingEnabled = true;
-            timeSlotCB.Location = new Point(271, 53);
-            timeSlotCB.Name = "timeSlotCB";
-            timeSlotCB.Size = new Size(121, 25);
-            timeSlotCB.TabIndex = 4;
+            filterTimeSlotCB.FormattingEnabled = true;
+            filterTimeSlotCB.Location = new Point(158, 21);
+            filterTimeSlotCB.Name = "filterTimeSlotCB";
+            filterTimeSlotCB.Size = new Size(121, 25);
+            filterTimeSlotCB.TabIndex = 4;
             // 
-            // equipmentCB
+            // filterEquipmentCB
             // 
-            equipmentCB.FormattingEnabled = true;
-            equipmentCB.Location = new Point(524, 53);
-            equipmentCB.Name = "equipmentCB";
-            equipmentCB.Size = new Size(121, 25);
-            equipmentCB.TabIndex = 5;
+            filterEquipmentCB.FormattingEnabled = true;
+            filterEquipmentCB.Location = new Point(538, 21);
+            filterEquipmentCB.Name = "filterEquipmentCB";
+            filterEquipmentCB.Size = new Size(121, 25);
+            filterEquipmentCB.TabIndex = 5;
             // 
-            // userCB
+            // filterUserCB
             // 
-            userCB.FormattingEnabled = true;
-            userCB.Location = new Point(651, 53);
-            userCB.Name = "userCB";
-            userCB.Size = new Size(121, 25);
-            userCB.TabIndex = 6;
+            filterUserCB.FormattingEnabled = true;
+            filterUserCB.Location = new Point(665, 21);
+            filterUserCB.Name = "filterUserCB";
+            filterUserCB.Size = new Size(121, 25);
+            filterUserCB.TabIndex = 6;
             // 
-            // dateTimePicker1
+            // filterDatePicker
             // 
-            dateTimePicker1.Location = new Point(17, 53);
-            dateTimePicker1.Name = "dateTimePicker1";
-            dateTimePicker1.Size = new Size(121, 25);
-            dateTimePicker1.TabIndex = 7;
-            // 
-            // addRecordBtn
-            // 
-            addRecordBtn.Location = new Point(17, 17);
-            addRecordBtn.Name = "addRecordBtn";
-            addRecordBtn.Size = new Size(133, 30);
-            addRecordBtn.TabIndex = 8;
-            addRecordBtn.Text = "Добавить запись";
-            addRecordBtn.UseVisualStyleBackColor = true;
+            filterDatePicker.Checked = false;
+            filterDatePicker.Location = new Point(6, 21);
+            filterDatePicker.Name = "filterDatePicker";
+            filterDatePicker.ShowCheckBox = true;
+            filterDatePicker.Size = new Size(148, 25);
+            filterDatePicker.TabIndex = 7;
             // 
             // tabControl1
             // 
@@ -157,14 +149,13 @@
             // 
             // tabPage1
             // 
-            tabPage1.Controls.Add(addRecordBtn);
             tabPage1.Controls.Add(dataGridView1);
-            tabPage1.Controls.Add(userCB);
-            tabPage1.Controls.Add(auditoriumCB);
-            tabPage1.Controls.Add(equipmentCB);
-            tabPage1.Controls.Add(dateTimePicker1);
-            tabPage1.Controls.Add(timeSlotCB);
-            tabPage1.Controls.Add(buildingCB);
+            tabPage1.Controls.Add(filterUserCB);
+            tabPage1.Controls.Add(filterAuditoriumCB);
+            tabPage1.Controls.Add(filterEquipmentCB);
+            tabPage1.Controls.Add(filterDatePicker);
+            tabPage1.Controls.Add(filterTimeSlotCB);
+            tabPage1.Controls.Add(filterBuildingCB);
             tabPage1.Location = new Point(4, 26);
             tabPage1.Name = "tabPage1";
             tabPage1.Padding = new Padding(3);
@@ -274,11 +265,11 @@
             // 
             btnRegister.Location = new Point(100, 177);
             btnRegister.Name = "btnRegister";
-            btnRegister.Size = new Size(131, 23);
+            btnRegister.Size = new Size(131, 33);
             btnRegister.TabIndex = 2;
             btnRegister.Text = "Зарегистрировать";
             btnRegister.UseVisualStyleBackColor = true;
-            btnRegister.Click += btnRegister_Click;
+            btnRegister.Click += BtnRegister_Click;
             // 
             // panel3
             // 
@@ -332,13 +323,12 @@
 
         private Button logoutBtn;
         private DataGridView dataGridView1;
-        private ComboBox buildingCB;
-        private ComboBox auditoriumCB;
-        private ComboBox timeSlotCB;
-        private ComboBox equipmentCB;
-        private ComboBox userCB;
-        private DateTimePicker dateTimePicker1;
-        private Button addRecordBtn;
+        private ComboBox filterBuildingCB;
+        private ComboBox filterAuditoriumCB;
+        private ComboBox filterTimeSlotCB;
+        private ComboBox filterEquipmentCB;
+        private ComboBox filterUserCB;
+        private DateTimePicker filterDatePicker;
         private TabControl tabControl1;
         private TabPage tabPage1;
         private TabPage tabPage2;

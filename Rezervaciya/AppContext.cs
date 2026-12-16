@@ -26,7 +26,7 @@ namespace Rezervaciya
             if (await _webConnect.Auth.TryAutoLoginAsync())
                 await OpenFormBasedOnRole();
             else
-                ShowForm(new LoginForm(_webConnect));
+                ShowForm(new LoginForm(_webConnect.Auth));
         }
 
         private async System.Threading.Tasks.Task OpenFormBasedOnRole()
@@ -36,14 +36,14 @@ namespace Rezervaciya
                 bool isAdmin = await _webConnect.Auth.IsUserAdminAsync();
 
                 if (isAdmin)
-                    ShowForm(new AdminForm(_webConnect));
+                    ShowForm(new AdminForm(_webConnect.Admin, _webConnect.Auth));
                 else
-                    ShowForm(new MainForm(_webConnect));
+                    ShowForm(new MainForm(_webConnect.Data, _webConnect.Auth));
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Ошибка проверки роли:\n" + ex.Message, "Ошибка");
-                ShowForm(new LoginForm(_webConnect));
+                ShowForm(new LoginForm(_webConnect.Auth));
             }
         }
 
@@ -58,7 +58,7 @@ namespace Rezervaciya
                         break;
 
                     case DialogResult.Retry:
-                        ShowForm(new LoginForm(_webConnect));
+                        ShowForm(new LoginForm(_webConnect.Auth));
                         break;
 
                     default:
